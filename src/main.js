@@ -4418,6 +4418,81 @@ function inicializarPropFirmSentinelYCalendario() {
     setInterval(actualizarPropFirmSentinel, 1000);
 }
 
+// Funciones globales para control de vista y escala del gráfico (TradingView Pro)
+function centrarVistaAlPrecio() {
+    if (!chart || !chart.timeScale()) return;
+    const total = (historialVelas && historialVelas.length > 0) ? historialVelas.length : 0;
+    if (total > 0) {
+        chart.timeScale().setVisibleLogicalRange({
+            from: Math.max(0, total - 100),
+            to: total + 18
+        });
+        if (typeof chart.timeScale().scrollToRealTime === 'function') {
+            try { chart.timeScale().scrollToRealTime(); } catch (e) {}
+        }
+    } else {
+        chart.timeScale().fitContent();
+    }
+
+    if (typeof chart.priceScale === 'function') {
+        try { chart.priceScale('right').applyOptions({ autoScale: true }); } catch (e) {}
+    }
+    if (activePriceSeries && typeof activePriceSeries.priceScale === 'function') {
+        try { activePriceSeries.priceScale().applyOptions({ autoScale: true }); } catch (e) {}
+    }
+
+    if (oscillatorChart && chart.timeScale()) {
+        try {
+            const rng = chart.timeScale().getVisibleLogicalRange();
+            if (rng) oscillatorChart.timeScale().setVisibleLogicalRange(rng);
+        } catch (e) {}
+    }
+
+    sincronizarAnchosEscalas();
+    if (drawingEngine) {
+        drawingEngine.redraw();
+    }
+}
+
+function restablecerEscalaPrecio() {
+    if (!chart) return;
+    if (typeof chart.priceScale === 'function') {
+        try { chart.priceScale('right').applyOptions({ autoScale: true }); } catch (e) {}
+    }
+    if (activePriceSeries && typeof activePriceSeries.priceScale === 'function') {
+        try { activePriceSeries.priceScale().applyOptions({ autoScale: true }); } catch (e) {}
+    }
+    if (drawingEngine) {
+        drawingEngine.redraw();
+    }
+}
+
+function ajustarContenidoGrafico() {
+    if (!chart || !chart.timeScale()) return;
+    chart.timeScale().fitContent();
+    if (oscillatorChart && chart.timeScale()) {
+        try {
+            const rng = chart.timeScale().getVisibleLogicalRange();
+            if (rng) oscillatorChart.timeScale().setVisibleLogicalRange(rng);
+        } catch (e) {}
+    }
+    if (drawingEngine) {
+        drawingEngine.redraw();
+    }
+}
+
+// Atajo de teclado: Alt+C para Centrar Vista al Precio
+if (typeof window !== 'undefined') {
+    window.addEventListener('keydown', (e) => {
+        const activeTag = document.activeElement ? document.activeElement.tagName : '';
+        if (activeTag === 'INPUT' || activeTag === 'TEXTAREA' || activeTag === 'SELECT') return;
+        if (e.altKey && (e.key.toLowerCase() === 'c' || e.code === 'KeyC')) {
+            e.preventDefault();
+            centrarVistaAlPrecio();
+        }
+    });
+}
+
 // Exportaciones globales para depuración y tests automatizados
 if (typeof window !== 'undefined') {
     window.isReplayMode = isReplayMode;
@@ -4432,5 +4507,9 @@ if (typeof window !== 'undefined') {
     window.actualizarPropFirmSentinel = actualizarPropFirmSentinel;
     window.toggleCalendarioEconomico = toggleCalendarioEconomico;
     window.emitirAlertaSonoraSentinel = emitirAlertaSonoraSentinel;
+    window.centrarVistaAlPrecio = centrarVistaAlPrecio;
+    window.restablecerEscalaPrecio = restablecerEscalaPrecio;
+    window.ajustarContenidoGrafico = ajustarContenidoGrafico;
 }
+
 

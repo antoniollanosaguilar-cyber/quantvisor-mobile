@@ -42,6 +42,11 @@ window.DrawingEngine = class DrawingEngine {
         this.positionOverlaysContainer.style.zIndex = '28';
         if (this.container) this.container.appendChild(this.positionOverlaysContainer);
         
+        // Barra flotante de acción rápida de dibujo (TradingView Floating Toolbar)
+        this.floatingActionBar = document.createElement('div');
+        this.floatingActionBar.id = 'drawing-floating-action-bar';
+        if (this.container) this.container.appendChild(this.floatingActionBar);
+        
         this.ctx = this.canvas.getContext('2d');
         this.drawings = [];
         this.activeTool = null;
@@ -274,19 +279,31 @@ window.DrawingEngine = class DrawingEngine {
         return this.selectedDrawing;
     }
 
-    deleteSelectedDrawing() {
-        if (!this.selectedDrawing) return;
-        const targetId = this.selectedDrawing.id;
-        this.drawings = this.drawings.filter(d => d !== this.selectedDrawing && d.id !== targetId);
-        this.selectedDrawing = null;
+    deleteDrawing(drawing) {
+        if (!drawing) return;
+        const targetId = drawing.id;
+        this.drawings = this.drawings.filter(d => {
+            if (d === drawing) return false;
+            if (targetId && d.id && d.id === targetId) return false;
+            return true;
+        });
+        if (this.selectedDrawing === drawing || (targetId && this.selectedDrawing && this.selectedDrawing.id === targetId)) {
+            this.selectedDrawing = null;
+        }
         this.hideContextMenu();
+        this.hideFloatingActionBar();
         this.redraw();
         this.notifyChange();
     }
 
-    duplicateSelectedDrawing() {
+    deleteSelectedDrawing() {
         if (!this.selectedDrawing) return;
-        const dup = JSON.parse(JSON.stringify(this.selectedDrawing));
+        this.deleteDrawing(this.selectedDrawing);
+    }
+
+    duplicateDrawing(drawing) {
+        if (!drawing) return;
+        const dup = JSON.parse(JSON.stringify(drawing));
         dup.id = 'draw_' + Date.now() + '_' + Math.random().toString(36).substring(2, 7);
         if (dup.p1 && typeof dup.p1.price === 'number') dup.p1.price *= 1.002;
         if (dup.p2 && typeof dup.p2.price === 'number') dup.p2.price *= 1.002;
@@ -295,20 +312,71 @@ window.DrawingEngine = class DrawingEngine {
         }
         this.drawings.push(dup);
         this.selectedDrawing = dup;
+        this.updateFloatingActionBar();
         this.redraw();
         this.notifyChange();
     }
 
-    // MODAL DE EDICIÓN DE PARÁMETROS DE DIBUJO
+    duplicateSelectedDrawing() {
+        if (!this.selectedDrawing) return;
+        this.duplicateDrawing(this.selectedDrawing);
+    }
+
+
+    getDrawingTypeLabel(drawing) {
+        if (!drawing) return 'Dibujo';
+        switch (drawing.type) {
+            case 'trend':
+            case 'trendline': return '╱ Línea de Tendencia';
+            case 'ray': return '↗️ Rayo Extendido';
+            case 'horzline': return '── Línea Horizontal';
+            case 'vertline': return '┊ Línea Vertical';
+            case 'rectangle': return '⬛ Zona / Rectángulo';
+            case 'ellipse': return '⭕ Elipse';
+            case 'fibo': return '📐 Retroceso Fibonacci';
+            case 'fibext': return '📊 Extensión Fibonacci';
+            case 'brush': return '✏️ Pincel Trazo Libre';
+            case 'text':
+            case 'callout': return '📝 Anotación de Texto';
+            case 'pricetag': return '📍 Etiqueta de Precio';
+            case 'longpos': return '🟢 Posición Larga (Long)';
+            case 'shortpos': return '🔴 Posición Corta (Short)';
+            case 'ruler': return '📏 Regla de Medición';
+            case 'avwap': return '⚓ Anchored VWAP (AVWAP)';
+            default: return 'Dibujo';
+        }
+    }
+
+    getDrawingTypeShort(drawing) {
+        if (!drawing) return 'Dibujo';
+        switch (drawing.type) {
+            case 'trend':
+            case 'trendline': return 'Tendencia';
+            case 'ray': return 'Rayo';
+            case 'horzline': return 'Horizontal';
+            case 'vertline': return 'Vertical';
+            case 'rectangle': return 'Rectángulo';
+            case 'ellipse': return 'Elipse';
+            case 'fibo': return 'Fibonacci';
+            case 'fibext': return 'Ext. Fib';
+            case 'brush': return 'Pincel';
+            case 'text':
+            case 'callout': return 'Texto';
+            case 'pricetag': return 'Etiqueta';
+            case 'longpos': return 'Long';
+            case 'shortpos': return 'Short';
+            case 'ruler': return 'Regla';
+            case 'avwap': return 'AVWAP';
+            default: return 'Dibujo';
+        }
+    }
+
+    // MODAL DE EDICIÓN DE PARÁMETROS PROPIOS DE CADA DIBUJO
     editDrawingParams(drawing) {
         if (!drawing) drawing = this.selectedDrawing;
         if (!drawing) return;
 
         this.hideContextMenu();
-
-        const isLong = (drawing.type === 'longpos');
-        const isShort = (drawing.type === 'shortpos');
-        const isRiskReward = (isLong || isShort);
 
         let modal = document.getElementById('drawing-params-modal');
         if (!modal) {
@@ -319,7 +387,8 @@ window.DrawingEngine = class DrawingEngine {
             modal.style.left = '0';
             modal.style.width = '100vw';
             modal.style.height = '100vh';
-            modal.style.backgroundColor = 'rgba(0, 0, 0, 0.6)';
+            modal.style.backgroundColor = 'rgba(0, 0, 0, 0.65)';
+            modal.style.backdropFilter = 'blur(4px)';
             modal.style.display = 'flex';
             modal.style.alignItems = 'center';
             modal.style.justifyContent = 'center';
@@ -327,112 +396,411 @@ window.DrawingEngine = class DrawingEngine {
             document.body.appendChild(modal);
         }
 
-        const entryP = drawing.p1 ? drawing.p1.price : 0;
-        const targetP = drawing.targetPrice !== undefined ? drawing.targetPrice : (drawing.p2 ? drawing.p2.price : entryP);
-        
-        let defaultStopP = drawing.stopPrice;
-        if (defaultStopP === undefined) {
-            const diff = Math.abs(targetP - entryP);
-            defaultStopP = isLong ? entryP - diff : entryP + diff;
-        }
-
-        const qty = drawing.quantity !== undefined ? drawing.quantity : 1.0;
-
-        const typeTitle = isLong ? 'Posición Larga (Long)' : isShort ? 'Posición Corta (Short)' : drawing.type.toUpperCase();
+        const typeTitle = this.getDrawingTypeLabel(drawing);
+        const t = drawing.type;
 
         let fieldsHTML = '';
 
-        if (isRiskReward) {
+        if (t === 'longpos' || t === 'shortpos') {
+            const isLong = (t === 'longpos');
+            const entryP = drawing.p1 ? drawing.p1.price : 0;
+            const targetP = drawing.targetPrice !== undefined ? drawing.targetPrice : (drawing.p2 ? drawing.p2.price : entryP);
+            let defaultStopP = drawing.stopPrice;
+            if (defaultStopP === undefined) {
+                const diff = Math.abs(targetP - entryP);
+                defaultStopP = isLong ? entryP - diff : entryP + diff;
+            }
+            const qty = drawing.quantity !== undefined ? drawing.quantity : 1.0;
+            const riskDist = Math.abs(entryP - defaultStopP);
+            const rewardDist = Math.abs(targetP - entryP);
+            const rrRatio = riskDist > 0 ? (rewardDist / riskDist).toFixed(2) : '1.00';
+
             fieldsHTML = `
-                <div style="margin-bottom:12px; display:flex; justify-content:space-between; align-items:center;">
+                <div style="margin-bottom:10px; display:flex; justify-content:space-between; align-items:center;">
                     <label style="color:#d1d4dc; font-size:12px;">Precio Entrada:</label>
-                    <input type="number" id="edit-draw-entry" value="${entryP}" step="any" style="background:#131722; border:1px solid #363c4e; color:#fff; padding:6px 8px; border-radius:4px; width:150px; font-size:12px;">
+                    <input type="number" id="edit-draw-entry" value="${entryP}" step="any" style="background:#131722; border:1px solid #363c4e; color:#fff; padding:5px 8px; border-radius:4px; width:150px; font-size:12px;">
                 </div>
-                <div style="margin-bottom:12px; display:flex; justify-content:space-between; align-items:center;">
-                    <label style="color:#089981; font-size:12px; font-weight:bold;">Precio Objetivo (Take Profit):</label>
-                    <input type="number" id="edit-draw-target" value="${targetP}" step="any" style="background:#131722; border:1px solid #089981; color:#089981; font-weight:bold; padding:6px 8px; border-radius:4px; width:150px; font-size:12px;">
+                <div style="margin-bottom:10px; display:flex; justify-content:space-between; align-items:center;">
+                    <label style="color:#089981; font-size:12px; font-weight:bold;">Precio Take Profit:</label>
+                    <input type="number" id="edit-draw-target" value="${targetP}" step="any" style="background:#131722; border:1px solid #089981; color:#089981; font-weight:bold; padding:5px 8px; border-radius:4px; width:150px; font-size:12px;">
                 </div>
-                <div style="margin-bottom:12px; display:flex; justify-content:space-between; align-items:center;">
+                <div style="margin-bottom:10px; display:flex; justify-content:space-between; align-items:center;">
                     <label style="color:#f23645; font-size:12px; font-weight:bold;">Precio Stop Loss:</label>
-                    <input type="number" id="edit-draw-stop" value="${defaultStopP}" step="any" style="background:#131722; border:1px solid #f23645; color:#f23645; font-weight:bold; padding:6px 8px; border-radius:4px; width:150px; font-size:12px;">
+                    <input type="number" id="edit-draw-stop" value="${defaultStopP}" step="any" style="background:#131722; border:1px solid #f23645; color:#f23645; font-weight:bold; padding:5px 8px; border-radius:4px; width:150px; font-size:12px;">
                 </div>
-                <div style="margin-bottom:12px; display:flex; justify-content:space-between; align-items:center;">
-                    <label style="color:#00bcd4; font-size:12px; font-weight:bold;">Cantidad Operada (Asset Qty):</label>
-                    <input type="number" id="edit-draw-qty" value="${qty}" step="any" style="background:#131722; border:1px solid #00bcd4; color:#00bcd4; font-weight:bold; padding:6px 8px; border-radius:4px; width:150px; font-size:12px;">
+                <div style="margin-bottom:10px; display:flex; justify-content:space-between; align-items:center; background:#131722; padding:6px 10px; border-radius:4px; border:1px solid #2a2e39;">
+                    <span style="font-size:11px; color:#787b86;">Ratio Riesgo / Beneficio (R:R):</span>
+                    <span id="edit-draw-rr-display" style="font-size:12px; font-weight:bold; color:#ffeb3b;">1 : ${rrRatio}</span>
                 </div>
-                <div style="margin-bottom:12px; display:flex; justify-content:space-between; align-items:center;">
+                <div style="margin-bottom:10px; display:flex; justify-content:space-between; align-items:center;">
+                    <label style="color:#00bcd4; font-size:12px;">Cantidad (Lotes/Qty):</label>
+                    <input type="number" id="edit-draw-qty" value="${qty}" step="any" style="background:#131722; border:1px solid #00bcd4; color:#00bcd4; padding:5px 8px; border-radius:4px; width:150px; font-size:12px;">
+                </div>
+                <div style="margin-bottom:10px; display:flex; justify-content:space-between; align-items:center;">
                     <label style="color:#d1d4dc; font-size:12px;">Color del Borde:</label>
-                    <input type="color" id="edit-draw-color" value="${drawing.color || (isLong ? '#089981' : '#f23645')}" style="background:none; border:none; width:40px; height:28px; cursor:pointer;">
+                    <input type="color" id="edit-draw-color" value="${drawing.color || (isLong ? '#089981' : '#f23645')}" style="background:none; border:none; width:40px; height:26px; cursor:pointer;">
+                </div>
+                <div style="margin-bottom:6px; display:flex; align-items:center; gap:8px;">
+                    <input type="checkbox" id="edit-draw-locked" ${drawing.locked ? 'checked' : ''} style="cursor:pointer;">
+                    <label for="edit-draw-locked" style="color:#d1d4dc; font-size:12px; cursor:pointer;">🔒 Bloquear posición en el gráfico</label>
+                </div>
+            `;
+        } else if (t === 'horzline') {
+            const priceVal = drawing.p1 ? drawing.p1.price : 0;
+            fieldsHTML = `
+                <div style="margin-bottom:10px; display:flex; justify-content:space-between; align-items:center;">
+                    <label style="color:#d1d4dc; font-size:12px;">Precio exacto:</label>
+                    <input type="number" id="edit-draw-price1" value="${priceVal}" step="any" style="background:#131722; border:1px solid #363c4e; color:#fff; padding:5px 8px; border-radius:4px; width:160px; font-size:12px;">
+                </div>
+                <div style="margin-bottom:10px; display:flex; justify-content:space-between; align-items:center;">
+                    <label style="color:#d1d4dc; font-size:12px;">Color del trazo:</label>
+                    <input type="color" id="edit-draw-color" value="${drawing.color || '#ff9800'}" style="background:none; border:none; width:40px; height:26px; cursor:pointer;">
+                </div>
+                <div style="margin-bottom:10px; display:flex; justify-content:space-between; align-items:center;">
+                    <label style="color:#d1d4dc; font-size:12px;">Grosor de línea:</label>
+                    <select id="edit-draw-width" style="background:#131722; border:1px solid #363c4e; color:#fff; padding:5px 8px; border-radius:4px; width:160px; font-size:12px;">
+                        <option value="1" ${(drawing.lineWidth || 1.5) == 1 ? 'selected' : ''}>1 px (Fina)</option>
+                        <option value="1.5" ${(drawing.lineWidth || 1.5) == 1.5 ? 'selected' : ''}>1.5 px (Normal)</option>
+                        <option value="2" ${(drawing.lineWidth || 1.5) == 2 ? 'selected' : ''}>2 px (Media)</option>
+                        <option value="3" ${(drawing.lineWidth || 1.5) == 3 ? 'selected' : ''}>3 px (Gruesa)</option>
+                        <option value="4" ${(drawing.lineWidth || 1.5) == 4 ? 'selected' : ''}>4 px (Muy gruesa)</option>
+                    </select>
+                </div>
+                <div style="margin-bottom:10px; display:flex; justify-content:space-between; align-items:center;">
+                    <label style="color:#d1d4dc; font-size:12px;">Estilo de línea:</label>
+                    <select id="edit-draw-style" style="background:#131722; border:1px solid #363c4e; color:#fff; padding:5px 8px; border-radius:4px; width:160px; font-size:12px;">
+                        <option value="solid" ${drawing.lineStyle === 'solid' ? 'selected' : ''}>Sólida ───────</option>
+                        <option value="dashed" ${drawing.lineStyle === 'dashed' || !drawing.lineStyle ? 'selected' : ''}>Discontinua ╌╌╌╌</option>
+                        <option value="dotted" ${drawing.lineStyle === 'dotted' ? 'selected' : ''}>Punteada •••••••</option>
+                    </select>
+                </div>
+                <div style="margin-bottom:10px; display:flex; justify-content:space-between; align-items:center;">
+                    <label style="color:#d1d4dc; font-size:12px;">Texto / Etiqueta:</label>
+                    <input type="text" id="edit-draw-text" value="${drawing.text || ''}" placeholder="Ej: Soporte Clave, Resistencia" style="background:#131722; border:1px solid #363c4e; color:#fff; padding:5px 8px; border-radius:4px; width:160px; font-size:12px;">
+                </div>
+                <div style="margin-bottom:6px; display:flex; align-items:center; gap:8px;">
+                    <input type="checkbox" id="edit-draw-locked" ${drawing.locked ? 'checked' : ''} style="cursor:pointer;">
+                    <label for="edit-draw-locked" style="color:#d1d4dc; font-size:12px; cursor:pointer;">🔒 Bloquear posición</label>
+                </div>
+            `;
+        } else if (t === 'trend' || t === 'trendline' || t === 'ray' || t === 'vertline') {
+            const p1Val = drawing.p1 ? drawing.p1.price : 0;
+            const p2Val = drawing.p2 ? drawing.p2.price : 0;
+            fieldsHTML = `
+                <div style="margin-bottom:10px; display:flex; justify-content:space-between; align-items:center;">
+                    <label style="color:#d1d4dc; font-size:12px;">Precio Punto 1:</label>
+                    <input type="number" id="edit-draw-price1" value="${p1Val}" step="any" style="background:#131722; border:1px solid #363c4e; color:#fff; padding:5px 8px; border-radius:4px; width:160px; font-size:12px;">
+                </div>
+                ${t !== 'vertline' ? `
+                <div style="margin-bottom:10px; display:flex; justify-content:space-between; align-items:center;">
+                    <label style="color:#d1d4dc; font-size:12px;">Precio Punto 2:</label>
+                    <input type="number" id="edit-draw-price2" value="${p2Val}" step="any" style="background:#131722; border:1px solid #363c4e; color:#fff; padding:5px 8px; border-radius:4px; width:160px; font-size:12px;">
+                </div>` : ''}
+                <div style="margin-bottom:10px; display:flex; justify-content:space-between; align-items:center;">
+                    <label style="color:#d1d4dc; font-size:12px;">Color del trazo:</label>
+                    <input type="color" id="edit-draw-color" value="${drawing.color || '#2962ff'}" style="background:none; border:none; width:40px; height:26px; cursor:pointer;">
+                </div>
+                <div style="margin-bottom:10px; display:flex; justify-content:space-between; align-items:center;">
+                    <label style="color:#d1d4dc; font-size:12px;">Grosor de línea:</label>
+                    <select id="edit-draw-width" style="background:#131722; border:1px solid #363c4e; color:#fff; padding:5px 8px; border-radius:4px; width:160px; font-size:12px;">
+                        <option value="1" ${(drawing.lineWidth || 2) == 1 ? 'selected' : ''}>1 px (Fina)</option>
+                        <option value="2" ${(drawing.lineWidth || 2) == 2 ? 'selected' : ''}>2 px (Normal)</option>
+                        <option value="3" ${(drawing.lineWidth || 2) == 3 ? 'selected' : ''}>3 px (Gruesa)</option>
+                        <option value="4" ${(drawing.lineWidth || 2) == 4 ? 'selected' : ''}>4 px (Muy gruesa)</option>
+                    </select>
+                </div>
+                <div style="margin-bottom:10px; display:flex; justify-content:space-between; align-items:center;">
+                    <label style="color:#d1d4dc; font-size:12px;">Estilo:</label>
+                    <select id="edit-draw-style" style="background:#131722; border:1px solid #363c4e; color:#fff; padding:5px 8px; border-radius:4px; width:160px; font-size:12px;">
+                        <option value="solid" ${!drawing.lineStyle || drawing.lineStyle === 'solid' ? 'selected' : ''}>Sólida ───────</option>
+                        <option value="dashed" ${drawing.lineStyle === 'dashed' ? 'selected' : ''}>Discontinua ╌╌╌╌</option>
+                        <option value="dotted" ${drawing.lineStyle === 'dotted' ? 'selected' : ''}>Punteada •••••••</option>
+                    </select>
+                </div>
+                <div style="margin-bottom:10px; display:flex; justify-content:space-between; align-items:center;">
+                    <label style="color:#d1d4dc; font-size:12px;">Texto / Anotación:</label>
+                    <input type="text" id="edit-draw-text" value="${drawing.text || ''}" placeholder="Texto opcional" style="background:#131722; border:1px solid #363c4e; color:#fff; padding:5px 8px; border-radius:4px; width:160px; font-size:12px;">
+                </div>
+                <div style="margin-bottom:6px; display:flex; align-items:center; gap:8px;">
+                    <input type="checkbox" id="edit-draw-locked" ${drawing.locked ? 'checked' : ''} style="cursor:pointer;">
+                    <label for="edit-draw-locked" style="color:#d1d4dc; font-size:12px; cursor:pointer;">🔒 Bloquear posición</label>
+                </div>
+            `;
+        } else if (t === 'rectangle' || t === 'ellipse') {
+            const highP = Math.max(drawing.p1?.price || 0, drawing.p2?.price || 0);
+            const lowP = Math.min(drawing.p1?.price || 0, drawing.p2?.price || 0);
+            const opVal = drawing.fillOpacity !== undefined ? drawing.fillOpacity : 15;
+            fieldsHTML = `
+                <div style="margin-bottom:10px; display:flex; justify-content:space-between; align-items:center;">
+                    <label style="color:#d1d4dc; font-size:12px;">Precio Superior:</label>
+                    <input type="number" id="edit-draw-price1" value="${highP}" step="any" style="background:#131722; border:1px solid #363c4e; color:#fff; padding:5px 8px; border-radius:4px; width:160px; font-size:12px;">
+                </div>
+                <div style="margin-bottom:10px; display:flex; justify-content:space-between; align-items:center;">
+                    <label style="color:#d1d4dc; font-size:12px;">Precio Inferior:</label>
+                    <input type="number" id="edit-draw-price2" value="${lowP}" step="any" style="background:#131722; border:1px solid #363c4e; color:#fff; padding:5px 8px; border-radius:4px; width:160px; font-size:12px;">
+                </div>
+                <div style="margin-bottom:10px; display:flex; justify-content:space-between; align-items:center;">
+                    <label style="color:#d1d4dc; font-size:12px;">Color del borde:</label>
+                    <input type="color" id="edit-draw-color" value="${drawing.color || '#089981'}" style="background:none; border:none; width:40px; height:26px; cursor:pointer;">
+                </div>
+                <div style="margin-bottom:10px; display:flex; justify-content:space-between; align-items:center;">
+                    <label style="color:#d1d4dc; font-size:12px;">Grosor del borde:</label>
+                    <select id="edit-draw-width" style="background:#131722; border:1px solid #363c4e; color:#fff; padding:5px 8px; border-radius:4px; width:160px; font-size:12px;">
+                        <option value="1" ${(drawing.lineWidth || 1.5) == 1 ? 'selected' : ''}>1 px</option>
+                        <option value="1.5" ${(drawing.lineWidth || 1.5) == 1.5 ? 'selected' : ''}>1.5 px (Normal)</option>
+                        <option value="2" ${(drawing.lineWidth || 1.5) == 2 ? 'selected' : ''}>2 px</option>
+                        <option value="3" ${(drawing.lineWidth || 1.5) == 3 ? 'selected' : ''}>3 px</option>
+                    </select>
+                </div>
+                <div style="margin-bottom:10px; display:flex; justify-content:space-between; align-items:center;">
+                    <label style="color:#d1d4dc; font-size:12px;">Opacidad relleno (%):</label>
+                    <div style="display:flex; align-items:center; gap:8px;">
+                        <input type="range" id="edit-draw-fill-opacity" min="0" max="80" step="5" value="${opVal}" style="width:110px;">
+                        <span id="edit-draw-fill-lbl" style="font-size:11px; color:#089981; font-weight:bold; width:35px;">${opVal}%</span>
+                    </div>
+                </div>
+                <div style="margin-bottom:10px; display:flex; justify-content:space-between; align-items:center;">
+                    <label style="color:#d1d4dc; font-size:12px;">Etiqueta de Zona:</label>
+                    <input type="text" id="edit-draw-text" value="${drawing.text || ''}" placeholder="Ej: Order Block, Oferta/Demanda" style="background:#131722; border:1px solid #363c4e; color:#fff; padding:5px 8px; border-radius:4px; width:160px; font-size:12px;">
+                </div>
+                <div style="margin-bottom:6px; display:flex; align-items:center; gap:8px;">
+                    <input type="checkbox" id="edit-draw-locked" ${drawing.locked ? 'checked' : ''} style="cursor:pointer;">
+                    <label for="edit-draw-locked" style="color:#d1d4dc; font-size:12px; cursor:pointer;">🔒 Bloquear posición</label>
+                </div>
+            `;
+        } else if (t === 'fibo' || t === 'fibext') {
+            const p1Val = drawing.p1 ? drawing.p1.price : 0;
+            const p2Val = drawing.p2 ? drawing.p2.price : 0;
+            fieldsHTML = `
+                <div style="margin-bottom:10px; display:flex; justify-content:space-between; align-items:center;">
+                    <label style="color:#d1d4dc; font-size:12px;">Precio Nivel Base:</label>
+                    <input type="number" id="edit-draw-price1" value="${p1Val}" step="any" style="background:#131722; border:1px solid #363c4e; color:#fff; padding:5px 8px; border-radius:4px; width:160px; font-size:12px;">
+                </div>
+                <div style="margin-bottom:10px; display:flex; justify-content:space-between; align-items:center;">
+                    <label style="color:#d1d4dc; font-size:12px;">Precio Nivel Extremo:</label>
+                    <input type="number" id="edit-draw-price2" value="${p2Val}" step="any" style="background:#131722; border:1px solid #363c4e; color:#fff; padding:5px 8px; border-radius:4px; width:160px; font-size:12px;">
+                </div>
+                <div style="margin-bottom:10px; display:flex; justify-content:space-between; align-items:center;">
+                    <label style="color:#d1d4dc; font-size:12px;">Color de líneas:</label>
+                    <input type="color" id="edit-draw-color" value="${drawing.color || '#2962ff'}" style="background:none; border:none; width:40px; height:26px; cursor:pointer;">
+                </div>
+                <div style="margin-bottom:10px; display:flex; justify-content:space-between; align-items:center;">
+                    <label style="color:#d1d4dc; font-size:12px;">Grosor de trazo:</label>
+                    <select id="edit-draw-width" style="background:#131722; border:1px solid #363c4e; color:#fff; padding:5px 8px; border-radius:4px; width:160px; font-size:12px;">
+                        <option value="1" ${(drawing.lineWidth || 1) == 1 ? 'selected' : ''}>1 px (Fina)</option>
+                        <option value="1.5" ${(drawing.lineWidth || 1) == 1.5 ? 'selected' : ''}>1.5 px (Normal)</option>
+                        <option value="2" ${(drawing.lineWidth || 1) == 2 ? 'selected' : ''}>2 px (Gruesa)</option>
+                    </select>
+                </div>
+                <div style="margin-bottom:6px; display:flex; align-items:center; gap:8px;">
+                    <input type="checkbox" id="edit-draw-locked" ${drawing.locked ? 'checked' : ''} style="cursor:pointer;">
+                    <label for="edit-draw-locked" style="color:#d1d4dc; font-size:12px; cursor:pointer;">🔒 Bloquear posición</label>
+                </div>
+            `;
+        } else if (t === 'text' || t === 'callout' || t === 'pricetag') {
+            const p1Val = drawing.p1 ? drawing.p1.price : 0;
+            fieldsHTML = `
+                <div style="margin-bottom:10px; display:flex; justify-content:space-between; align-items:center;">
+                    <label style="color:#d1d4dc; font-size:12px;">Contenido del Texto:</label>
+                    <input type="text" id="edit-draw-text" value="${drawing.text || ''}" placeholder="Texto a mostrar" style="background:#131722; border:1px solid #363c4e; color:#fff; padding:5px 8px; border-radius:4px; width:170px; font-size:12px;">
+                </div>
+                <div style="margin-bottom:10px; display:flex; justify-content:space-between; align-items:center;">
+                    <label style="color:#d1d4dc; font-size:12px;">Tamaño de fuente:</label>
+                    <select id="edit-draw-fontsize" style="background:#131722; border:1px solid #363c4e; color:#fff; padding:5px 8px; border-radius:4px; width:170px; font-size:12px;">
+                        <option value="11" ${(drawing.fontSize || 12) == 11 ? 'selected' : ''}>11 px (Pequeño)</option>
+                        <option value="13" ${(drawing.fontSize || 12) == 13 || (drawing.fontSize || 12) == 12 ? 'selected' : ''}>13 px (Normal)</option>
+                        <option value="16" ${(drawing.fontSize || 12) == 16 ? 'selected' : ''}>16 px (Grande)</option>
+                        <option value="20" ${(drawing.fontSize || 12) == 20 ? 'selected' : ''}>20 px (Titular)</option>
+                    </select>
+                </div>
+                <div style="margin-bottom:10px; display:flex; justify-content:space-between; align-items:center;">
+                    <label style="color:#d1d4dc; font-size:12px;">Color del texto:</label>
+                    <input type="color" id="edit-draw-color" value="${drawing.color || '#ffeb3b'}" style="background:none; border:none; width:40px; height:26px; cursor:pointer;">
+                </div>
+                <div style="margin-bottom:10px; display:flex; justify-content:space-between; align-items:center;">
+                    <label style="color:#d1d4dc; font-size:12px;">Nivel de Precio:</label>
+                    <input type="number" id="edit-draw-price1" value="${p1Val}" step="any" style="background:#131722; border:1px solid #363c4e; color:#fff; padding:5px 8px; border-radius:4px; width:170px; font-size:12px;">
+                </div>
+                <div style="margin-bottom:6px; display:flex; align-items:center; gap:8px;">
+                    <input type="checkbox" id="edit-draw-locked" ${drawing.locked ? 'checked' : ''} style="cursor:pointer;">
+                    <label for="edit-draw-locked" style="color:#d1d4dc; font-size:12px; cursor:pointer;">🔒 Bloquear posición</label>
+                </div>
+            `;
+        } else if (t === 'avwap') {
+            fieldsHTML = `
+                <div style="margin-bottom:10px; display:flex; justify-content:space-between; align-items:center;">
+                    <label style="color:#d1d4dc; font-size:12px;">Color línea AVWAP:</label>
+                    <input type="color" id="edit-draw-color" value="${drawing.color || '#2962ff'}" style="background:none; border:none; width:40px; height:26px; cursor:pointer;">
+                </div>
+                <div style="margin-bottom:10px; display:flex; justify-content:space-between; align-items:center;">
+                    <label style="color:#d1d4dc; font-size:12px;">Grosor de trazo:</label>
+                    <select id="edit-draw-width" style="background:#131722; border:1px solid #363c4e; color:#fff; padding:5px 8px; border-radius:4px; width:160px; font-size:12px;">
+                        <option value="1.5" ${(drawing.lineWidth || 2) == 1.5 ? 'selected' : ''}>1.5 px (Fina)</option>
+                        <option value="2" ${(drawing.lineWidth || 2) == 2 ? 'selected' : ''}>2 px (Normal)</option>
+                        <option value="3" ${(drawing.lineWidth || 2) == 3 ? 'selected' : ''}>3 px (Gruesa)</option>
+                    </select>
+                </div>
+                <div style="margin-bottom:10px; display:flex; align-items:center; gap:8px;">
+                    <input type="checkbox" id="edit-draw-showbands" ${drawing.showBands !== false ? 'checked' : ''} style="cursor:pointer;">
+                    <label for="edit-draw-showbands" style="color:#d1d4dc; font-size:12px; cursor:pointer;">Mostrar Bandas de Desviación ±1σ y ±2σ</label>
+                </div>
+                <div style="margin-bottom:6px; display:flex; align-items:center; gap:8px;">
+                    <input type="checkbox" id="edit-draw-locked" ${drawing.locked ? 'checked' : ''} style="cursor:pointer;">
+                    <label for="edit-draw-locked" style="color:#d1d4dc; font-size:12px; cursor:pointer;">🔒 Bloquear posición</label>
                 </div>
             `;
         } else {
+            // Caso general (brush, ruler, etc.)
             fieldsHTML = `
-                <div style="margin-bottom:12px; display:flex; justify-content:space-between; align-items:center;">
+                <div style="margin-bottom:10px; display:flex; justify-content:space-between; align-items:center;">
                     <label style="color:#d1d4dc; font-size:12px;">Color:</label>
-                    <input type="color" id="edit-draw-color" value="${drawing.color || '#2962ff'}" style="background:none; border:none; width:40px; height:28px; cursor:pointer;">
+                    <input type="color" id="edit-draw-color" value="${drawing.color || '#2962ff'}" style="background:none; border:none; width:40px; height:26px; cursor:pointer;">
+                </div>
+                <div style="margin-bottom:10px; display:flex; justify-content:space-between; align-items:center;">
+                    <label style="color:#d1d4dc; font-size:12px;">Grosor:</label>
+                    <select id="edit-draw-width" style="background:#131722; border:1px solid #363c4e; color:#fff; padding:5px 8px; border-radius:4px; width:160px; font-size:12px;">
+                        <option value="1" ${(drawing.lineWidth || 2) == 1 ? 'selected' : ''}>1 px</option>
+                        <option value="2" ${(drawing.lineWidth || 2) == 2 ? 'selected' : ''}>2 px</option>
+                        <option value="3" ${(drawing.lineWidth || 2) == 3 ? 'selected' : ''}>3 px</option>
+                    </select>
+                </div>
+                ${drawing.text !== undefined ? `
+                <div style="margin-bottom:10px; display:flex; justify-content:space-between; align-items:center;">
+                    <label style="color:#d1d4dc; font-size:12px;">Texto:</label>
+                    <input type="text" id="edit-draw-text" value="${drawing.text || ''}" style="background:#131722; border:1px solid #363c4e; color:#fff; padding:5px 8px; border-radius:4px; width:160px; font-size:12px;">
+                </div>` : ''}
+                <div style="margin-bottom:6px; display:flex; align-items:center; gap:8px;">
+                    <input type="checkbox" id="edit-draw-locked" ${drawing.locked ? 'checked' : ''} style="cursor:pointer;">
+                    <label for="edit-draw-locked" style="color:#d1d4dc; font-size:12px; cursor:pointer;">🔒 Bloquear posición</label>
                 </div>
             `;
-            if (drawing.text !== undefined) {
-                fieldsHTML += `
-                    <div style="margin-bottom:12px; display:flex; justify-content:space-between; align-items:center;">
-                        <label style="color:#d1d4dc; font-size:12px;">Texto:</label>
-                        <input type="text" id="edit-draw-text" value="${drawing.text}" style="background:#131722; border:1px solid #363c4e; color:#fff; padding:6px 8px; border-radius:4px; width:180px; font-size:12px;">
-                    </div>
-                `;
-            }
         }
 
         modal.innerHTML = `
-            <div style="background:#1e222d; border:1px solid #2a2e39; border-radius:8px; width:360px; padding:16px; box-shadow:0 8px 24px rgba(0,0,0,0.6); color:#d1d4dc; font-family:-apple-system,BlinkMacSystemFont,Roboto,sans-serif;">
-                <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid #2a2e39; padding-bottom:10px; margin-bottom:16px;">
-                    <h3 style="margin:0; font-size:14px; color:#fff;">Ajustes de ${typeTitle}</h3>
-                    <button id="modal-edit-draw-close" style="background:none; border:none; color:#787b86; font-size:18px; cursor:pointer;">&times;</button>
+            <div style="background:#1e222d; border:1px solid #2a2e39; border-radius:8px; width:380px; max-width:92vw; padding:16px; box-shadow:0 8px 32px rgba(0,0,0,0.7); color:#d1d4dc; font-family:-apple-system,BlinkMacSystemFont,Roboto,sans-serif;">
+                <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid #2a2e39; padding-bottom:10px; margin-bottom:14px;">
+                    <h3 style="margin:0; font-size:14px; font-weight:700; color:#fff; display:flex; align-items:center; gap:6px;">
+                        <span>⚙️</span><span>Ajustes: ${typeTitle}</span>
+                    </h3>
+                    <button id="modal-edit-draw-close" style="background:none; border:none; color:#787b86; font-size:18px; cursor:pointer; line-height:1;">&times;</button>
                 </div>
                 <div>
                     ${fieldsHTML}
                 </div>
-                <div style="display:flex; justify-content:flex-end; gap:8px; margin-top:16px; border-top:1px solid #2a2e39; padding-top:12px;">
-                    <button id="btn-edit-draw-cancel" style="background:#2a2e39; border:none; color:#d1d4dc; padding:6px 14px; border-radius:4px; cursor:pointer; font-size:12px;">Cancelar</button>
-                    <button id="btn-edit-draw-apply" style="background:#2962ff; border:none; color:#fff; padding:6px 14px; border-radius:4px; cursor:pointer; font-size:12px; font-weight:bold;">Aceptar</button>
+                <div style="display:flex; justify-content:space-between; align-items:center; margin-top:16px; border-top:1px solid #2a2e39; padding-top:12px;">
+                    <button id="btn-edit-draw-delete" style="background:rgba(242,54,69,0.15); border:1px solid #f23645; color:#ff5252; padding:6px 12px; border-radius:4px; cursor:pointer; font-size:12px; font-weight:600; display:flex; align-items:center; gap:5px;" title="Borrar este dibujo del gráfico de forma individual">
+                        <span>🗑️</span><span>Eliminar</span>
+                    </button>
+                    <div style="display:flex; gap:8px;">
+                        <button id="btn-edit-draw-cancel" style="background:#2a2e39; border:none; color:#d1d4dc; padding:6px 14px; border-radius:4px; cursor:pointer; font-size:12px;">Cancelar</button>
+                        <button id="btn-edit-draw-apply" style="background:#2962ff; border:none; color:#fff; padding:6px 16px; border-radius:4px; cursor:pointer; font-size:12px; font-weight:bold;">Guardar</button>
+                    </div>
                 </div>
             </div>
         `;
 
         modal.style.display = 'flex';
 
+        // Escuchar cambios en slider de opacidad si existe
+        const opSlider = document.getElementById('edit-draw-fill-opacity');
+        const opLbl = document.getElementById('edit-draw-fill-lbl');
+        if (opSlider && opLbl) {
+            opSlider.oninput = (e) => { opLbl.textContent = `${e.target.value}%`; };
+        }
+
+        // Recalcular R:R dinámicamente si es RiskReward
+        if (t === 'longpos' || t === 'shortpos') {
+            const entryInput = document.getElementById('edit-draw-entry');
+            const targetInput = document.getElementById('edit-draw-target');
+            const stopInput = document.getElementById('edit-draw-stop');
+            const rrLbl = document.getElementById('edit-draw-rr-display');
+            const updateRR = () => {
+                const en = parseFloat(entryInput.value) || 0;
+                const tp = parseFloat(targetInput.value) || 0;
+                const sl = parseFloat(stopInput.value) || 0;
+                const r = Math.abs(en - sl);
+                const w = Math.abs(tp - en);
+                if (r > 0 && rrLbl) {
+                    rrLbl.textContent = `1 : ${(w / r).toFixed(2)}`;
+                }
+            };
+            if (entryInput && targetInput && stopInput) {
+                entryInput.oninput = updateRR;
+                targetInput.oninput = updateRR;
+                stopInput.oninput = updateRR;
+            }
+        }
+
         const closeModal = () => { modal.style.display = 'none'; };
 
         document.getElementById('modal-edit-draw-close').onclick = closeModal;
         document.getElementById('btn-edit-draw-cancel').onclick = closeModal;
 
+        // BOTÓN ELIMINAR DIBUJO DENTRO DEL MODAL
+        document.getElementById('btn-edit-draw-delete').onclick = () => {
+            closeModal();
+            this.deleteDrawing(drawing);
+        };
+
+        // BOTÓN GUARDAR / APLICAR AJUSTES
         document.getElementById('btn-edit-draw-apply').onclick = () => {
-            if (isRiskReward) {
+            if (t === 'longpos' || t === 'shortpos') {
                 const newEntry = parseFloat(document.getElementById('edit-draw-entry').value);
                 const newTarget = parseFloat(document.getElementById('edit-draw-target').value);
                 const newStop = parseFloat(document.getElementById('edit-draw-stop').value);
                 const newQty = parseFloat(document.getElementById('edit-draw-qty').value);
                 const newColor = document.getElementById('edit-draw-color').value;
+                const newLocked = document.getElementById('edit-draw-locked').checked;
 
                 if (!isNaN(newEntry) && drawing.p1) drawing.p1.price = newEntry;
                 if (!isNaN(newTarget)) {
                     drawing.targetPrice = newTarget;
                     if (drawing.p2) drawing.p2.price = newTarget;
                 }
-                if (!isNaN(newStop)) {
-                    drawing.stopPrice = newStop;
-                }
-                if (!isNaN(newQty)) {
-                    drawing.quantity = newQty;
-                }
+                if (!isNaN(newStop)) drawing.stopPrice = newStop;
+                if (!isNaN(newQty)) drawing.quantity = newQty;
                 if (newColor) drawing.color = newColor;
+                drawing.locked = newLocked;
             } else {
                 const colorEl = document.getElementById('edit-draw-color');
                 if (colorEl) drawing.color = colorEl.value;
+
+                const widthEl = document.getElementById('edit-draw-width');
+                if (widthEl) drawing.lineWidth = parseFloat(widthEl.value);
+
+                const styleEl = document.getElementById('edit-draw-style');
+                if (styleEl) drawing.lineStyle = styleEl.value;
+
                 const textEl = document.getElementById('edit-draw-text');
                 if (textEl) drawing.text = textEl.value;
+
+                const fontEl = document.getElementById('edit-draw-fontsize');
+                if (fontEl) drawing.fontSize = parseInt(fontEl.value);
+
+                const opEl = document.getElementById('edit-draw-fill-opacity');
+                if (opEl) drawing.fillOpacity = parseInt(opEl.value);
+
+                const bandsEl = document.getElementById('edit-draw-showbands');
+                if (bandsEl) drawing.showBands = bandsEl.checked;
+
+                const lockEl = document.getElementById('edit-draw-locked');
+                if (lockEl) drawing.locked = lockEl.checked;
+
+                const price1El = document.getElementById('edit-draw-price1');
+                if (price1El) {
+                    const p1Val = parseFloat(price1El.value);
+                    if (!isNaN(p1Val) && drawing.p1) drawing.p1.price = p1Val;
+                }
+
+                const price2El = document.getElementById('edit-draw-price2');
+                if (price2El) {
+                    const p2Val = parseFloat(price2El.value);
+                    if (!isNaN(p2Val) && drawing.p2) drawing.p2.price = p2Val;
+                }
             }
 
             closeModal();
+            this.updateFloatingActionBar();
             this.redraw();
             this.notifyChange();
         };
@@ -826,61 +1194,376 @@ window.DrawingEngine = class DrawingEngine {
         return bestHit;
     }
 
-    // MENÚ CONTEXTUAL (CLIC DERECHO)
-    showContextMenu(clientX, clientY) {
+    // UTILIDADES DE ESTILO Y COLOR
+    hexToRgba(hex, alpha = 0.2) {
+        if (!hex || typeof hex !== 'string') return `rgba(41, 98, 255, ${alpha})`;
+        let c = hex.replace('#', '');
+        if (c.length === 3) c = c.split('').map(x => x + x).join('');
+        if (c.length !== 6) return `rgba(41, 98, 255, ${alpha})`;
+        const num = parseInt(c, 16);
+        return `rgba(${(num >> 16) & 255}, ${(num >> 8) & 255}, ${num & 255}, ${alpha})`;
+    }
+
+    applyLineStyle(item, defaultWidth = 2, defaultDash = null) {
+        this.ctx.lineWidth = (item && item.lineWidth) ? item.lineWidth : defaultWidth;
+        if (item && item.isTemp) {
+            this.ctx.setLineDash([4, 4]);
+        } else if (item && item.lineStyle === 'dashed') {
+            this.ctx.setLineDash([6, 4]);
+        } else if (item && item.lineStyle === 'dotted') {
+            this.ctx.setLineDash([2, 3]);
+        } else if (item && item.lineStyle === 'solid') {
+            this.ctx.setLineDash([]);
+        } else if (defaultDash) {
+            this.ctx.setLineDash(defaultDash);
+        } else {
+            this.ctx.setLineDash([]);
+        }
+    }
+
+    // ACCIONES DE ENFOQUE Y ESCALA DEL GRÁFICO
+    centerChartToPrice() {
+        if (typeof window.centrarVistaAlPrecio === 'function') {
+            window.centrarVistaAlPrecio();
+            return;
+        }
+        if (this.chart && this.chart.timeScale()) {
+            const total = (this.candles && this.candles.length > 0)
+                ? this.candles.length
+                : (window.historialVelas ? window.historialVelas.length : 0);
+            if (total > 0) {
+                this.chart.timeScale().setVisibleLogicalRange({
+                    from: Math.max(0, total - 100),
+                    to: total + 18
+                });
+                if (typeof this.chart.timeScale().scrollToRealTime === 'function') {
+                    try { this.chart.timeScale().scrollToRealTime(); } catch (e) {}
+                }
+            } else {
+                this.chart.timeScale().fitContent();
+            }
+        }
+        if (this.chart && typeof this.chart.priceScale === 'function') {
+            try { this.chart.priceScale('right').applyOptions({ autoScale: true }); } catch (e) {}
+        }
+        if (this.mainSeries && typeof this.mainSeries.priceScale === 'function') {
+            try { this.mainSeries.priceScale().applyOptions({ autoScale: true }); } catch (e) {}
+        }
+        this.redraw();
+    }
+
+    resetPriceScale() {
+        if (typeof window.restablecerEscalaPrecio === 'function') {
+            window.restablecerEscalaPrecio();
+            return;
+        }
+        if (this.chart && typeof this.chart.priceScale === 'function') {
+            try { this.chart.priceScale('right').applyOptions({ autoScale: true }); } catch (e) {}
+        }
+        if (this.mainSeries && typeof this.mainSeries.priceScale === 'function') {
+            try { this.mainSeries.priceScale().applyOptions({ autoScale: true }); } catch (e) {}
+        }
+        this.redraw();
+    }
+
+    fitChartContent() {
+        if (typeof window.ajustarContenidoGrafico === 'function') {
+            window.ajustarContenidoGrafico();
+            return;
+        }
+        if (this.chart && this.chart.timeScale()) {
+            this.chart.timeScale().fitContent();
+            this.redraw();
+        }
+    }
+
+    // BARRA FLOTANTE DE ACCIÓN RÁPIDA DE DIBUJO (FLOATING TOOLBAR)
+    updateFloatingActionBar() {
+        if (!this.floatingActionBar || !this.selectedDrawing || !this.container) {
+            this.hideFloatingActionBar();
+            return;
+        }
+
+        const item = this.selectedDrawing;
+        let px = null;
+        let py = null;
+
+        if (item.p1 && item.p2) {
+            const pt1 = this.mapToPixel(item.p1);
+            const pt2 = this.mapToPixel(item.p2);
+            if (pt1.x !== null && pt2.x !== null) px = (pt1.x + pt2.x) / 2;
+            else px = pt1.x !== null ? pt1.x : pt2.x;
+
+            if (pt1.y !== null && pt2.y !== null) py = Math.min(pt1.y, pt2.y);
+            else py = pt1.y !== null ? pt1.y : pt2.y;
+        } else if (item.p1) {
+            const pt1 = this.mapToPixel(item.p1);
+            px = pt1.x;
+            py = pt1.y;
+        } else if (Array.isArray(item.points) && item.points.length > 0) {
+            let sumX = 0;
+            let minY = Infinity;
+            let count = 0;
+            item.points.forEach(p => {
+                const pt = this.mapToPixel(p);
+                if (pt.x !== null && pt.y !== null) {
+                    sumX += pt.x;
+                    minY = Math.min(minY, pt.y);
+                    count++;
+                }
+            });
+            if (count > 0) {
+                px = sumX / count;
+                py = minY;
+            }
+        }
+
+        if (px === null || py === null || isNaN(px) || isNaN(py)) {
+            px = (this.canvas.width || 800) / 2;
+            py = 50;
+        }
+
+        const barWidth = 260;
+        const barHeight = 32;
+        let left = px - barWidth / 2;
+        let top = py - barHeight - 12;
+
+        const maxLeft = Math.max(10, (this.canvas.width || 800) - barWidth - 10);
+        const maxTop = Math.max(10, (this.canvas.height || 500) - barHeight - 10);
+        left = Math.max(10, Math.min(left, maxLeft));
+        top = Math.max(10, Math.min(top, maxTop));
+
+        this.floatingActionBar.style.left = `${left}px`;
+        this.floatingActionBar.style.top = `${top}px`;
+
+        const curWidth = item.lineWidth || (item.type === 'horzline' || item.type === 'vertline' ? 1 : 2);
+        const curColor = item.color || '#2962ff';
+
+        this.floatingActionBar.innerHTML = `
+            <span class="floating-bar-badge" title="${this.getDrawingTypeLabel(item)}">${this.getDrawingTypeShort(item)}</span>
+            <input type="color" class="floating-bar-color-input" id="fb-input-color" value="${curColor}" title="Cambiar color del dibujo">
+            <select class="floating-bar-select" id="fb-select-width" title="Grosor de trazo">
+                <option value="1" ${curWidth === 1 ? 'selected' : ''}>1px</option>
+                <option value="2" ${curWidth === 2 ? 'selected' : ''}>2px</option>
+                <option value="3" ${curWidth === 3 ? 'selected' : ''}>3px</option>
+                <option value="4" ${curWidth === 4 ? 'selected' : ''}>4px</option>
+            </select>
+            <button class="floating-bar-btn" id="fb-btn-lock" title="${item.locked ? 'Desbloquear dibujo' : 'Bloquear dibujo'}">
+                ${item.locked ? '🔒' : '🔓'}
+            </button>
+            <button class="floating-bar-btn" id="fb-btn-settings" title="Opciones avanzadas del dibujo">
+                ⚙️
+            </button>
+            <button class="floating-bar-btn danger" id="fb-btn-delete" title="Eliminar este dibujo individualmente (Supr)">
+                🗑️
+            </button>
+        `;
+
+        this.floatingActionBar.style.display = 'flex';
+
+        // Listeners de la barra flotante
+        const colorInp = this.floatingActionBar.querySelector('#fb-input-color');
+        if (colorInp) {
+            colorInp.oninput = (e) => {
+                item.color = e.target.value;
+                this.redraw();
+            };
+            colorInp.onchange = (e) => {
+                item.color = e.target.value;
+                this.redraw();
+                this.notifyChange();
+            };
+        }
+
+        const widthSel = this.floatingActionBar.querySelector('#fb-select-width');
+        if (widthSel) {
+            widthSel.onchange = (e) => {
+                item.lineWidth = parseInt(e.target.value);
+                this.redraw();
+                this.notifyChange();
+            };
+        }
+
+        const lockBtn = this.floatingActionBar.querySelector('#fb-btn-lock');
+        if (lockBtn) {
+            lockBtn.onclick = (e) => {
+                e.stopPropagation();
+                item.locked = !item.locked;
+                this.updateFloatingActionBar();
+                this.redraw();
+                this.notifyChange();
+            };
+        }
+
+        const settingsBtn = this.floatingActionBar.querySelector('#fb-btn-settings');
+        if (settingsBtn) {
+            settingsBtn.onclick = (e) => {
+                e.stopPropagation();
+                this.editDrawingParams(item);
+            };
+        }
+
+        const deleteBtn = this.floatingActionBar.querySelector('#fb-btn-delete');
+        if (deleteBtn) {
+            deleteBtn.onclick = (e) => {
+                e.stopPropagation();
+                this.deleteDrawing(item);
+            };
+        }
+    }
+
+    hideFloatingActionBar() {
+        if (this.floatingActionBar) {
+            this.floatingActionBar.style.display = 'none';
+        }
+    }
+
+    // MENÚ CONTEXTUAL DEL DIBUJO (CLIC DERECHO SOBRE DIBUJO)
+    showContextMenu(clientX, clientY, drawing) {
         this.hideContextMenu();
-        if (!this.selectedDrawing) return;
+        const item = drawing || this.selectedDrawing;
+        if (!item) return;
 
         const menu = document.createElement('div');
         menu.id = 'drawing-context-menu';
-        menu.style.position = 'fixed';
-        menu.style.left = `${clientX}px`;
-        menu.style.top = `${clientY}px`;
-        menu.style.backgroundColor = '#1e222d';
-        menu.style.border = '1px solid #2a2e39';
-        menu.style.borderRadius = '6px';
-        menu.style.padding = '4px 0';
-        menu.style.zIndex = '9999';
-        menu.style.boxShadow = '0 6px 16px rgba(0,0,0,0.6)';
-        menu.style.color = '#d1d4dc';
-        menu.style.fontFamily = '-apple-system, BlinkMacSystemFont, Trebuchet MS, Roboto, Ubuntu, sans-serif';
-        menu.style.fontSize = '12px';
-        menu.style.minWidth = '160px';
+        menu.className = 'custom-chart-context-menu';
 
-        const createMenuItem = (label, icon, onClick) => {
-            const item = document.createElement('div');
-            item.style.padding = '8px 14px';
-            item.style.cursor = 'pointer';
-            item.style.display = 'flex';
-            item.style.alignItems = 'center';
-            item.style.gap = '8px';
-            item.style.userSelect = 'none';
-            item.innerHTML = `<span style="font-size:14px;">${icon}</span><span>${label}</span>`;
-            item.onmouseenter = () => item.style.backgroundColor = '#2a2e39';
-            item.onmouseleave = () => item.style.backgroundColor = 'transparent';
-            item.onclick = (e) => {
-                e.stopPropagation();
-                onClick();
-                this.hideContextMenu();
-            };
-            return item;
-        };
+        const label = this.getDrawingTypeLabel(item);
+        const shortName = this.getDrawingTypeShort(item);
 
-        menu.appendChild(createMenuItem('Configurar / Editar', '⚙️', () => this.editDrawingParams(this.selectedDrawing)));
-        menu.appendChild(createMenuItem('Eliminar dibujo', '🗑️', () => this.deleteSelectedDrawing()));
-        menu.appendChild(createMenuItem('Duplicar', '📋', () => this.duplicateSelectedDrawing()));
-
-        const colorItem = createMenuItem('Cambiar color', '🎨', () => {
-            const newColor = prompt('Ingrese nuevo color (hex o nombre):', this.selectedDrawing.color || '#2962ff');
-            if (newColor) {
-                this.selectedDrawing.color = newColor;
-                this.redraw();
-            }
-        });
-        menu.appendChild(colorItem);
+        menu.innerHTML = `
+            <div class="context-menu-header">
+                <span>DIBUJO: ${shortName.toUpperCase()}</span>
+                <span>⚙️</span>
+            </div>
+            <div class="context-menu-item" id="ctx-drawing-edit">
+                <span class="ctx-icon">⚙️</span>
+                <span class="ctx-text">Opciones de ${label}...</span>
+            </div>
+            <div class="context-menu-item danger" id="ctx-drawing-delete">
+                <span class="ctx-icon">🗑️</span>
+                <span class="ctx-text">Eliminar este dibujo</span>
+                <span class="ctx-shortcut">Supr</span>
+            </div>
+            <div class="context-menu-item" id="ctx-drawing-duplicate">
+                <span class="ctx-icon">📋</span>
+                <span class="ctx-text">Duplicar dibujo</span>
+            </div>
+            <div class="context-menu-item" id="ctx-drawing-lock">
+                <span class="ctx-icon">${item.locked ? '🔓' : '🔒'}</span>
+                <span class="ctx-text">${item.locked ? 'Desbloquear dibujo' : 'Bloquear posición'}</span>
+            </div>
+            <div class="context-menu-divider"></div>
+            <div class="context-menu-item" id="ctx-drawing-center">
+                <span class="ctx-icon">🎯</span>
+                <span class="ctx-text">Centrar vista al precio</span>
+                <span class="ctx-shortcut">Auto</span>
+            </div>
+            <div class="context-menu-item" id="ctx-drawing-reset-scale">
+                <span class="ctx-icon">🔄</span>
+                <span class="ctx-text">Restablecer escala de precio</span>
+            </div>
+            <div class="context-menu-item" id="ctx-drawing-fit">
+                <span class="ctx-icon">↔️</span>
+                <span class="ctx-text">Ajustar todo el contenido</span>
+            </div>
+        `;
 
         document.body.appendChild(menu);
+        this.positionMenuSafely(menu, clientX, clientY);
+
+        const bindClick = (sel, fn) => {
+            const el = menu.querySelector(sel);
+            if (el) el.onclick = (e) => {
+                e.stopPropagation();
+                this.hideContextMenu();
+                fn(e);
+            };
+        };
+
+        bindClick('#ctx-drawing-edit', () => this.editDrawingParams(item));
+        bindClick('#ctx-drawing-delete', () => this.deleteDrawing(item));
+        bindClick('#ctx-drawing-duplicate', () => this.duplicateDrawing(item));
+        bindClick('#ctx-drawing-lock', () => {
+            item.locked = !item.locked;
+            this.updateFloatingActionBar();
+            this.redraw();
+            this.notifyChange();
+        });
+        bindClick('#ctx-drawing-center', () => this.centerChartToPrice());
+        bindClick('#ctx-drawing-reset-scale', () => this.resetPriceScale());
+        bindClick('#ctx-drawing-fit', () => this.fitChartContent());
+
         this.contextMenu = menu;
+    }
+
+    // MENÚ CONTEXTUAL DEL GRÁFICO (CLIC DERECHO EN ÁREA VACÍA / VELAS)
+    showChartContextMenu(clientX, clientY) {
+        this.hideContextMenu();
+
+        const menu = document.createElement('div');
+        menu.id = 'chart-context-menu';
+        menu.className = 'custom-chart-context-menu';
+
+        menu.innerHTML = `
+            <div class="context-menu-header">
+                <span>OPCIONES DEL GRÁFICO</span>
+                <span>📈</span>
+            </div>
+            <div class="context-menu-item" id="ctx-chart-center">
+                <span class="ctx-icon">🎯</span>
+                <span class="ctx-text">Centrar vista al precio</span>
+                <span class="ctx-shortcut">Auto</span>
+            </div>
+            <div class="context-menu-item" id="ctx-chart-reset-scale">
+                <span class="ctx-icon">🔄</span>
+                <span class="ctx-text">Restablecer escala de precio</span>
+            </div>
+            <div class="context-menu-item" id="ctx-chart-fit">
+                <span class="ctx-icon">↔️</span>
+                <span class="ctx-text">Ajustar todo el contenido</span>
+            </div>
+            <div class="context-menu-divider"></div>
+            <div class="context-menu-item" id="ctx-chart-magnet">
+                <span class="ctx-icon">🧲</span>
+                <span class="ctx-text">Modo Imán: ${this.magnetMode ? 'Activado (Desactivar)' : 'Desactivado (Activar)'}</span>
+            </div>
+            <div class="context-menu-item danger" id="ctx-chart-clear-drawings">
+                <span class="ctx-icon">🧹</span>
+                <span class="ctx-text">Borrar todos los dibujos</span>
+            </div>
+        `;
+
+        document.body.appendChild(menu);
+        this.positionMenuSafely(menu, clientX, clientY);
+
+        const bindChartClick = (sel, fn) => {
+            const el = menu.querySelector(sel);
+            if (el) el.onclick = (e) => {
+                e.stopPropagation();
+                this.hideContextMenu();
+                fn(e);
+            };
+        };
+
+        bindChartClick('#ctx-chart-center', () => this.centerChartToPrice());
+        bindChartClick('#ctx-chart-reset-scale', () => this.resetPriceScale());
+        bindChartClick('#ctx-chart-fit', () => this.fitChartContent());
+        bindChartClick('#ctx-chart-magnet', () => this.toggleMagnet());
+        bindChartClick('#ctx-chart-clear-drawings', () => this.clearDrawings());
+
+        this.contextMenu = menu;
+    }
+
+    positionMenuSafely(menu, clientX, clientY) {
+        const menuW = 220;
+        const menuH = 220;
+        let x = clientX;
+        let y = clientY;
+        if (x + menuW > window.innerWidth) x = window.innerWidth - menuW - 10;
+        if (y + menuH > window.innerHeight) y = window.innerHeight - menuH - 10;
+        menu.style.left = `${Math.max(10, x)}px`;
+        menu.style.top = `${Math.max(10, y)}px`;
     }
 
     hideContextMenu() {
@@ -928,6 +1611,7 @@ window.DrawingEngine = class DrawingEngine {
 
                 if (hit) {
                     this.selectedDrawing = hit.drawing;
+                    this.updateFloatingActionBar();
                     if (hit.isAnchor) {
                         this.isDraggingAnchor = true;
                         this.draggedAnchorInfo = hit;
@@ -946,6 +1630,7 @@ window.DrawingEngine = class DrawingEngine {
                     e.stopPropagation();
                 } else {
                     this.selectedDrawing = null;
+                    this.hideFloatingActionBar();
                     this.redraw();
                     this.canvas.style.pointerEvents = 'none';
                 }
@@ -1151,13 +1836,15 @@ window.DrawingEngine = class DrawingEngine {
             const hit = this.hitTest(mouseX, mouseY);
             if (hit) {
                 this.selectedDrawing = hit.drawing;
+                this.updateFloatingActionBar();
                 this.redraw();
                 this.editDrawingParams(hit.drawing);
             }
         });
 
-        this.canvas.addEventListener('contextmenu', (e) => {
+        const handleContextMenu = (e) => {
             e.preventDefault();
+            e.stopPropagation();
             const rect = this.canvas.getBoundingClientRect();
             const mouseX = e.clientX - rect.left;
             const mouseY = e.clientY - rect.top;
@@ -1165,11 +1852,18 @@ window.DrawingEngine = class DrawingEngine {
             if (hit) {
                 this.selectedDrawing = hit.drawing;
                 this.redraw();
-                this.showContextMenu(e.clientX, e.clientY);
+                this.updateFloatingActionBar();
+                this.showContextMenu(e.clientX, e.clientY, hit.drawing);
             } else {
-                this.hideContextMenu();
+                this.showChartContextMenu(e.clientX, e.clientY);
             }
-        });
+        };
+
+        this._handleContextMenu = handleContextMenu;
+        this.canvas.addEventListener('contextmenu', handleContextMenu);
+        if (this.container) {
+            this.container.addEventListener('contextmenu', handleContextMenu);
+        }
 
         this._handleWindowClick = (e) => {
             if (this.contextMenu && !this.contextMenu.contains(e.target)) {
@@ -1179,7 +1873,14 @@ window.DrawingEngine = class DrawingEngine {
         window.addEventListener('click', this._handleWindowClick);
 
         this._handleWindowKeyDown = (e) => {
-            if (e.key === 'Delete' || e.key === 'Backspace') {
+            if (e.key === 'Escape') {
+                this.hideContextMenu();
+                if (this.selectedDrawing) {
+                    this.selectedDrawing = null;
+                    this.hideFloatingActionBar();
+                    this.redraw();
+                }
+            } else if (e.key === 'Delete' || e.key === 'Backspace') {
                 const activeEl = document.activeElement;
                 if (activeEl && (
                     activeEl.tagName === 'INPUT' ||
@@ -1207,6 +1908,12 @@ window.DrawingEngine = class DrawingEngine {
             if (this._handleWindowClick) window.removeEventListener('click', this._handleWindowClick);
             if (this._handleWindowKeyDown) window.removeEventListener('keydown', this._handleWindowKeyDown);
         }
+        if (this.canvas && this._handleContextMenu && typeof this.canvas.removeEventListener === 'function') {
+            this.canvas.removeEventListener('contextmenu', this._handleContextMenu);
+        }
+        if (this.container && this._handleContextMenu && typeof this.container.removeEventListener === 'function') {
+            this.container.removeEventListener('contextmenu', this._handleContextMenu);
+        }
         if (this._resizeObserver) {
             this._resizeObserver.disconnect();
             this._resizeObserver = null;
@@ -1220,6 +1927,9 @@ window.DrawingEngine = class DrawingEngine {
         }
         if (this.positionOverlaysContainer && this.positionOverlaysContainer.parentNode) {
             this.positionOverlaysContainer.parentNode.removeChild(this.positionOverlaysContainer);
+        }
+        if (this.floatingActionBar && this.floatingActionBar.parentNode) {
+            this.floatingActionBar.parentNode.removeChild(this.floatingActionBar);
         }
     }
 
@@ -1280,6 +1990,13 @@ window.DrawingEngine = class DrawingEngine {
 
         // Actualizar etiquetas flotantes HTML sobre el gráfico (Paridad TradingView)
         this.updatePositionOverlays();
+
+        // Actualizar barra de herramientas flotante de acción rápida
+        if (this.selectedDrawing) {
+            this.updateFloatingActionBar();
+        } else {
+            this.hideFloatingActionBar();
+        }
     }
 
     // ETIQUETAS FLOTANTES SOBRE EL GRÁFICO (STOP, PYG / CANTIDAD, TARGET)
@@ -1537,8 +2254,7 @@ window.DrawingEngine = class DrawingEngine {
         this.ctx.moveTo(p1.x, p1.y);
         this.ctx.lineTo(p2.x, p2.y);
         this.ctx.strokeStyle = item.color || '#2962ff';
-        this.ctx.lineWidth = 2;
-        if (item.isTemp) this.ctx.setLineDash([4, 4]);
+        this.applyLineStyle(item, 2);
         this.ctx.stroke();
         this.ctx.setLineDash([]);
 
@@ -1577,8 +2293,7 @@ window.DrawingEngine = class DrawingEngine {
         this.ctx.moveTo(p1.x, p1.y);
         this.ctx.lineTo(endX, endY);
         this.ctx.strokeStyle = item.color || '#2962ff';
-        this.ctx.lineWidth = 2;
-        if (item.isTemp) this.ctx.setLineDash([4, 4]);
+        this.applyLineStyle(item, 2);
         this.ctx.stroke();
         this.ctx.setLineDash([]);
         
@@ -1595,14 +2310,14 @@ window.DrawingEngine = class DrawingEngine {
         this.ctx.moveTo(0, p1.y);
         this.ctx.lineTo(this.canvas.width, p1.y);
         this.ctx.strokeStyle = item.color || '#ff9800';
-        this.ctx.lineWidth = 1.5;
-        this.ctx.setLineDash([4, 4]);
+        this.applyLineStyle(item, 1.5, [4, 4]);
         this.ctx.stroke();
         this.ctx.setLineDash([]);
 
-        this.ctx.fillStyle = '#ff9800';
+        this.ctx.fillStyle = item.color || '#ff9800';
         this.ctx.font = 'bold 11px monospace';
-        this.ctx.fillText(`── ${formatPrice(item.p1.price)}`, this.canvas.width - 110, p1.y - 4);
+        const hLabel = item.text ? `${item.text} ── ${formatPrice(item.p1.price)}` : `── ${formatPrice(item.p1.price)}`;
+        this.ctx.fillText(hLabel, this.canvas.width - 130, p1.y - 4);
         
         const isSel = (item === this.selectedDrawing);
         if (p1.x !== null) this.renderAnchor(p1.x, p1.y, isSel);
@@ -1616,8 +2331,7 @@ window.DrawingEngine = class DrawingEngine {
         this.ctx.moveTo(p1.x, 0);
         this.ctx.lineTo(p1.x, this.canvas.height);
         this.ctx.strokeStyle = item.color || '#ff9800';
-        this.ctx.lineWidth = 1.5;
-        this.ctx.setLineDash([4, 4]);
+        this.applyLineStyle(item, 1.5, [4, 4]);
         this.ctx.stroke();
         this.ctx.setLineDash([]);
 
@@ -1701,11 +2415,19 @@ window.DrawingEngine = class DrawingEngine {
         const w = Math.abs(p2.x - p1.x);
         const h = Math.abs(p2.y - p1.y);
 
-        this.ctx.fillStyle = 'rgba(8, 153, 129, 0.15)';
+        const op = (item.fillOpacity !== undefined ? item.fillOpacity : 15) / 100;
+        this.ctx.fillStyle = this.hexToRgba(item.color || '#089981', op);
         this.ctx.fillRect(x, y, w, h);
         this.ctx.strokeStyle = item.color || '#089981';
-        this.ctx.lineWidth = 1.5;
+        this.applyLineStyle(item, 1.5);
         this.ctx.strokeRect(x, y, w, h);
+        this.ctx.setLineDash([]);
+
+        if (item.text) {
+            this.ctx.fillStyle = item.color || '#089981';
+            this.ctx.font = 'bold 11px monospace';
+            this.ctx.fillText(item.text, x + 6, y + 14);
+        }
 
         const isSel = (item === this.selectedDrawing);
         this.renderAnchor(p1.x, p1.y, isSel);
@@ -1722,13 +2444,21 @@ window.DrawingEngine = class DrawingEngine {
         const rx = Math.abs(p2.x - p1.x) / 2;
         const ry = Math.abs(p2.y - p1.y) / 2;
 
+        const op = (item.fillOpacity !== undefined ? item.fillOpacity : 15) / 100;
         this.ctx.beginPath();
         this.ctx.ellipse(cx, cy, rx, ry, 0, 0, 2 * Math.PI);
-        this.ctx.fillStyle = 'rgba(41, 98, 255, 0.15)';
+        this.ctx.fillStyle = this.hexToRgba(item.color || '#2962ff', op);
         this.ctx.fill();
         this.ctx.strokeStyle = item.color || '#2962ff';
-        this.ctx.lineWidth = 1.5;
+        this.applyLineStyle(item, 1.5);
         this.ctx.stroke();
+        this.ctx.setLineDash([]);
+
+        if (item.text) {
+            this.ctx.fillStyle = item.color || '#2962ff';
+            this.ctx.font = 'bold 11px monospace';
+            this.ctx.fillText(item.text, cx - 20, cy);
+        }
 
         const isSel = (item === this.selectedDrawing);
         this.renderAnchor(p1.x, p1.y, isSel);
@@ -1910,57 +2640,60 @@ window.DrawingEngine = class DrawingEngine {
             return;
         }
 
-        // 1. Sombrear canal entre bandas ±2σ
-        if (pts[0].yUp2 !== null && pts[0].yLo2 !== null) {
-            this.ctx.beginPath();
-            this.ctx.moveTo(pts[0].x, pts[0].yUp2);
-            for (let i = 1; i < pts.length; i++) this.ctx.lineTo(pts[i].x, pts[i].yUp2);
-            for (let i = pts.length - 1; i >= 0; i--) this.ctx.lineTo(pts[i].x, pts[i].yLo2);
-            this.ctx.closePath();
-            this.ctx.fillStyle = 'rgba(41, 98, 255, 0.08)';
-            this.ctx.fill();
-        }
+        // 1. Sombrear canal entre bandas ±2σ si showBands está activo
+        if (item.showBands !== false) {
+            if (pts[0].yUp2 !== null && pts[0].yLo2 !== null) {
+                this.ctx.beginPath();
+                this.ctx.moveTo(pts[0].x, pts[0].yUp2);
+                for (let i = 1; i < pts.length; i++) this.ctx.lineTo(pts[i].x, pts[i].yUp2);
+                for (let i = pts.length - 1; i >= 0; i--) this.ctx.lineTo(pts[i].x, pts[i].yLo2);
+                this.ctx.closePath();
+                this.ctx.fillStyle = 'rgba(41, 98, 255, 0.08)';
+                this.ctx.fill();
+            }
 
-        // 2. Líneas de Bandas ±2σ (dashed)
-        this.ctx.setLineDash([3, 3]);
-        this.ctx.lineWidth = 1;
-        this.ctx.strokeStyle = 'rgba(41, 98, 255, 0.45)';
-        if (pts[0].yUp2 !== null) {
-            this.ctx.beginPath();
-            this.ctx.moveTo(pts[0].x, pts[0].yUp2);
-            for (let i = 1; i < pts.length; i++) this.ctx.lineTo(pts[i].x, pts[i].yUp2);
-            this.ctx.stroke();
-        }
-        if (pts[0].yLo2 !== null) {
-            this.ctx.beginPath();
-            this.ctx.moveTo(pts[0].x, pts[0].yLo2);
-            for (let i = 1; i < pts.length; i++) this.ctx.lineTo(pts[i].x, pts[i].yLo2);
-            this.ctx.stroke();
-        }
+            // 2. Líneas de Bandas ±2σ (dashed)
+            this.ctx.setLineDash([3, 3]);
+            this.ctx.lineWidth = 1;
+            this.ctx.strokeStyle = 'rgba(41, 98, 255, 0.45)';
+            if (pts[0].yUp2 !== null) {
+                this.ctx.beginPath();
+                this.ctx.moveTo(pts[0].x, pts[0].yUp2);
+                for (let i = 1; i < pts.length; i++) this.ctx.lineTo(pts[i].x, pts[i].yUp2);
+                this.ctx.stroke();
+            }
+            if (pts[0].yLo2 !== null) {
+                this.ctx.beginPath();
+                this.ctx.moveTo(pts[0].x, pts[0].yLo2);
+                for (let i = 1; i < pts.length; i++) this.ctx.lineTo(pts[i].x, pts[i].yLo2);
+                this.ctx.stroke();
+            }
 
-        // 3. Líneas de Bandas ±1σ (dashed suave)
-        this.ctx.strokeStyle = 'rgba(0, 188, 212, 0.6)';
-        if (pts[0].yUp1 !== null) {
-            this.ctx.beginPath();
-            this.ctx.moveTo(pts[0].x, pts[0].yUp1);
-            for (let i = 1; i < pts.length; i++) this.ctx.lineTo(pts[i].x, pts[i].yUp1);
-            this.ctx.stroke();
+            // 3. Líneas de Bandas ±1σ (dashed suave)
+            this.ctx.strokeStyle = 'rgba(0, 188, 212, 0.6)';
+            if (pts[0].yUp1 !== null) {
+                this.ctx.beginPath();
+                this.ctx.moveTo(pts[0].x, pts[0].yUp1);
+                for (let i = 1; i < pts.length; i++) this.ctx.lineTo(pts[i].x, pts[i].yUp1);
+                this.ctx.stroke();
+            }
+            if (pts[0].yLo1 !== null) {
+                this.ctx.beginPath();
+                this.ctx.moveTo(pts[0].x, pts[0].yLo1);
+                for (let i = 1; i < pts.length; i++) this.ctx.lineTo(pts[i].x, pts[i].yLo1);
+                this.ctx.stroke();
+            }
+            this.ctx.setLineDash([]);
         }
-        if (pts[0].yLo1 !== null) {
-            this.ctx.beginPath();
-            this.ctx.moveTo(pts[0].x, pts[0].yLo1);
-            for (let i = 1; i < pts.length; i++) this.ctx.lineTo(pts[i].x, pts[i].yLo1);
-            this.ctx.stroke();
-        }
-        this.ctx.setLineDash([]);
 
         // 4. Línea Central AVWAP
         this.ctx.beginPath();
         this.ctx.moveTo(pts[0].x, pts[0].yMid);
         for (let i = 1; i < pts.length; i++) this.ctx.lineTo(pts[i].x, pts[i].yMid);
         this.ctx.strokeStyle = color;
-        this.ctx.lineWidth = 2;
+        this.applyLineStyle(item, 2);
         this.ctx.stroke();
+        this.ctx.setLineDash([]);
 
         // 5. Badge flotante al final del trazo
         const lastPt = pts[pts.length - 1];
