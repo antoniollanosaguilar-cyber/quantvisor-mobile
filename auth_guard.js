@@ -16,7 +16,17 @@
 
 import crypto from 'crypto';
 
-const PUBLIC_PATHS = new Set(['/health', '/api/ping']);
+const PUBLIC_PATHS = new Set([
+    '/health',
+    '/api/ping',
+    '/manifest.json',
+    '/sw.js',
+    '/assets/icon-128.png',
+    '/assets/icon-192.png',
+    '/assets/icon-256.png',
+    '/assets/icon-384.png',
+    '/assets/icon-512.png'
+]);
 
 function safeEqual(a, b) {
     const ba = Buffer.from(String(a), 'utf8');
@@ -30,7 +40,7 @@ function safeEqual(a, b) {
 }
 
 export function isAuthConfigured() {
-    return Boolean(process.env.QV_PASSWORD && process.env.QV_PASSWORD.length > 0);
+    return Boolean(process.env.QV_PASSWORD && process.env.QV_PASSWORD.trim().length > 0);
 }
 
 /**
@@ -54,8 +64,8 @@ export function guardRequest(req, res, pathname, mode = 'cloud') {
         }
     }
 
-    const password = process.env.QV_PASSWORD || '';
-    const user = process.env.QV_USER || 'admin';
+    const password = (process.env.QV_PASSWORD || '').trim();
+    const user = (process.env.QV_USER || 'admin').trim();
 
     if (!password) {
         if (mode === 'local') return true;

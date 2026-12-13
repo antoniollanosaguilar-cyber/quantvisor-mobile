@@ -4,10 +4,12 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
     <meta name="theme-color" content="#131722" />
+    <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="QuantVisor" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <link rel="manifest" href="/manifest.json" crossorigin="use-credentials" />
-    <link rel="apple-touch-icon" href="/assets/icon-128.png" />
+    <link rel="apple-touch-icon" href="/assets/icon-192.png" />
     <title>QuantVisor TradingView Pro Mobile</title>
     <style>
       :root {
@@ -50,7 +52,7 @@
         align-items: center;
         background-color: var(--bg-panel);
         border-bottom: 1px solid var(--border-color);
-        padding: 0 8px;
+        padding: 0 10px;
         gap: 6px;
         z-index: 100;
         height: 38px;
@@ -69,7 +71,7 @@
       .tv-logo span { color: var(--brand-blue); }
       
       .toolbar-symbol-badge {
-        display: flex;
+        display: none;
         align-items: center;
         gap: 5px;
         font-size: 11px;
@@ -93,11 +95,12 @@
         background-color: #131722;
         border: 1px solid var(--border-color);
         color: #fff;
-        font-size: 13px;
+        font-size: 12px;
         font-weight: 700;
         text-transform: uppercase;
-        padding: 4px 8px;
-        width: 110px;
+        padding: 3px 8px;
+        width: 96px;
+        height: 26px;
         border-radius: 4px;
         outline: none;
       }
@@ -114,22 +117,22 @@
         cursor: pointer;
         display: flex;
         align-items: center;
-        gap: 4px;
+        gap: 5px;
         height: 28px;
       }
       .toolbar-btn:hover { background-color: var(--bg-hover); color: #fff; }
       .toolbar-btn.active { color: var(--brand-blue); font-weight: 700; background-color: rgba(41, 98, 255, 0.12); }
       
-      .toolbar-divider { width: 1px; height: 18px; background-color: var(--border-color); margin: 0 4px; }
+      .toolbar-divider { width: 1px; height: 18px; background-color: var(--border-color); margin: 0 3px; }
       .tf-group, .style-group { display: flex; gap: 2px; }
       
-      #btn-indicadores, #btn-pine-modal-open {
-        background-color: rgba(41, 98, 255, 0.15);
-        color: #2962ff;
-        border: 1px solid rgba(41, 98, 255, 0.3);
+      #btn-indicadores {
+        background-color: rgba(41, 98, 255, 0.12);
+        color: #6fa0ff;
+        border: 1px solid rgba(41, 98, 255, 0.25);
         font-weight: 600;
       }
-      #btn-indicadores:hover, #btn-pine-modal-open:hover { background-color: var(--brand-hover); color: white; }
+      #btn-indicadores:hover { background-color: var(--brand-hover); color: white; border-color: var(--brand-hover); }
 
       /* MAIN WORKSPACE */
       #main-workspace {
@@ -142,30 +145,39 @@
       }
       
       #left-sidebar {
-        width: 44px;
+        width: 42px;
         background-color: var(--bg-panel);
         border-right: 1px solid var(--border-color);
         display: flex;
         flex-direction: column;
         align-items: center;
-        padding-top: 4px;
-        gap: 3px;
+        padding: 6px 0;
+        gap: 4px;
         z-index: 90;
         overflow-y: auto;
+        overflow-x: hidden;
+        scrollbar-width: none;
       }
+      #left-sidebar::-webkit-scrollbar { display: none; }
       .sidebar-btn {
         background: transparent;
         border: 1px solid transparent;
         color: var(--text-muted);
-        font-size: 14px;
+        font-size: 13px;
         cursor: pointer;
-        width: 34px;
+        width: 32px;
         height: 32px;
-        border-radius: 4px;
+        border-radius: 5px;
         display: flex;
         justify-content: center;
         align-items: center;
         transition: all 0.15s ease;
+        flex-shrink: 0;
+      }
+      .sidebar-btn svg, .tool-group-trigger svg {
+        width: 16px;
+        height: 16px;
+        flex-shrink: 0;
       }
       .sidebar-btn:hover { background-color: var(--bg-hover); color: var(--text-primary); }
       .sidebar-btn.active { background-color: var(--brand-blue); color: white; }
@@ -342,6 +354,21 @@
       .wl-btn-remove:hover { background: #f23645; color: #ffffff; }
 
       /* OVERLAYS & LEGEND */
+      #chart-watermark {
+        position: absolute;
+        inset: 0;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        pointer-events: none;
+        z-index: 2;
+        font-size: clamp(28px, 4.5vw, 54px);
+        font-weight: 800;
+        letter-spacing: 0.08em;
+        color: rgba(209, 212, 220, 0.045);
+        text-transform: uppercase;
+        user-select: none;
+      }
       #chart-legend {
         position: absolute;
         top: 8px;
@@ -350,11 +377,14 @@
         font-size: 12px;
         color: var(--text-primary);
         font-family: Consolas, Monaco, monospace;
-        pointer-events: none;
-        background: rgba(19, 23, 34, 0.85);
-        padding: 4px 8px;
-        border-radius: 4px;
-        border: 1px solid rgba(42, 46, 57, 0.6);
+        font-variant-numeric: tabular-nums;
+        pointer-events: auto;
+        cursor: default;
+        background: rgba(19, 23, 34, 0.72);
+        backdrop-filter: blur(4px);
+        padding: 4px 10px;
+        border-radius: 5px;
+        border: 1px solid rgba(42, 46, 57, 0.55);
       }
       #indicators-legend {
         position: absolute;
@@ -363,7 +393,37 @@
         z-index: 40;
         display: flex;
         flex-direction: column;
+        align-items: flex-start;
+        gap: 4px;
+      }
+      .indicators-pill-toggle {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        background: rgba(30, 34, 45, 0.85);
+        border: 1px solid rgba(42, 46, 57, 0.75);
+        color: var(--text-primary);
+        font-size: 11px;
+        font-weight: 600;
+        padding: 3px 9px;
+        border-radius: 5px;
+        cursor: pointer;
+        backdrop-filter: blur(4px);
+        width: fit-content;
+        transition: border-color 0.15s ease, background 0.15s ease;
+      }
+      .indicators-pill-toggle:hover {
+        border-color: var(--brand-blue);
+        background: rgba(36, 41, 56, 0.95);
+        color: #fff;
+      }
+      .indicators-list-panel {
+        display: flex;
+        flex-direction: column;
         gap: 3px;
+      }
+      .indicators-list-panel.collapsed {
+        display: none;
       }
       .indicator-item {
         display: flex;
@@ -371,11 +431,12 @@
         gap: 6px;
         font-family: Consolas, Monaco, monospace;
         font-size: 11px;
-        color: var(--text-muted);
+        color: var(--text-primary);
         background: rgba(30, 34, 45, 0.9);
-        padding: 2px 8px;
+        backdrop-filter: blur(4px);
+        padding: 3px 8px;
         border-radius: 4px;
-        border: 1px solid rgba(42, 46, 57, 0.6);
+        border: 1px solid rgba(42, 46, 57, 0.65);
       }
       .indicator-btn {
         background: none;
@@ -383,11 +444,17 @@
         color: var(--text-muted);
         cursor: pointer;
         font-size: 11px;
-        padding: 0 3px;
-        border-radius: 2px;
+        padding: 2px;
+        border-radius: 3px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
       }
       .indicator-btn:hover { color: #fff; background-color: var(--bg-hover); }
 
+      body:not(.show-order-overlay) #order-overlay {
+        display: none;
+      }
       #order-overlay {
         position: absolute;
         top: 8px;
@@ -898,6 +965,44 @@
       #mobile-bottom-nav {
         display: none;
       }
+      #pwa-install-banner {
+        display: none;
+        position: fixed;
+        right: 16px;
+        bottom: 32px;
+        z-index: 970;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        max-width: 350px;
+        padding: 9px 12px;
+        background: #171b26;
+        border: 1px solid rgba(41, 98, 255, 0.65);
+        border-radius: 10px;
+        box-shadow: 0 10px 28px rgba(0, 0, 0, 0.6);
+        color: #fff;
+        font-size: 12px;
+      }
+      #pwa-install-banner.visible {
+        display: flex;
+      }
+      .pwa-banner-info {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        min-width: 0;
+      }
+      .pwa-banner-actions {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        flex-shrink: 0;
+      }
+      .qv-qr-frame svg {
+        width: 100%;
+        height: 100%;
+        display: block;
+      }
       #mobile-backdrop {
         display: none;
         position: fixed;
@@ -1185,6 +1290,8 @@
           justify-content: center;
           gap: 2px;
           flex: 1;
+          min-width: 0;
+          padding: 0 2px;
           height: 100%;
           cursor: pointer;
           transition: color 0.15s ease;
@@ -1198,6 +1305,18 @@
           line-height: 1;
         }
         .mob-nav-lbl {
+          font-size: 9px;
+          max-width: 100%;
+          white-space: nowrap;
+          overflow: hidden;
+          text-overflow: ellipsis;
+        }
+        #pwa-install-banner {
+          left: 10px;
+          right: 10px;
+          bottom: calc(58px + env(safe-area-inset-bottom, 0px));
+          max-width: none;
+        }
           font-size: 10px;
           font-weight: 600;
         }
@@ -1481,39 +1600,86 @@
       }
 
       #backtest-toolbar {
-        height: 38px;
         min-height: 38px;
+        height: auto;
         background-color: var(--bg-panel);
         border-bottom: 1px solid var(--border-color);
         display: flex;
+        flex-wrap: wrap;
         align-items: center;
-        padding: 0 12px;
-        gap: 8px;
+        padding: 5px 10px;
+        gap: 6px;
         z-index: 50;
+        overflow: visible;
+      }
+      .bt-toolbar-group {
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        flex-shrink: 0;
+      }
+      .bt-toolbar-right {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        margin-left: auto;
+        flex-wrap: wrap;
       }
       .bt-select {
         background-color: #131722;
         border: 1px solid var(--border-color);
         color: #fff;
-        font-size: 12px;
+        font-size: 11.5px;
         font-weight: 600;
-        padding: 4px 8px;
+        padding: 3px 6px;
+        height: 26px;
+        box-sizing: border-box;
         border-radius: 4px;
         outline: none;
         cursor: pointer;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
       }
+      #tester-strategy-select {
+        width: 205px;
+        max-width: 220px;
+        min-width: 150px;
+        text-overflow: ellipsis;
+        overflow: hidden;
+      }
+      #bt-mode-select { width: 96px; }
+      #bt-symbol-select {
+        width: 120px;
+        max-width: 132px;
+        text-overflow: ellipsis;
+        overflow: hidden;
+      }
+      #bt-multi-symbols-input {
+        width: 150px;
+        min-width: 120px;
+        height: 26px;
+        box-sizing: border-box;
+      }
+      #bt-tf-select { width: 54px; }
+      #bt-range-select { width: 96px; }
+      #bt-oos-select { width: 102px; }
       .bt-btn {
         background: transparent;
         border: 1px solid var(--border-color);
         color: var(--text-primary);
-        font-size: 12px;
+        font-size: 11.5px;
         font-weight: 600;
-        padding: 4px 10px;
+        padding: 3px 8px;
+        height: 26px;
+        box-sizing: border-box;
         border-radius: 4px;
         cursor: pointer;
-        display: flex;
+        display: inline-flex;
         align-items: center;
-        gap: 5px;
+        gap: 4px;
+        white-space: nowrap;
+        flex-shrink: 0;
         transition: all 0.15s;
       }
       .bt-btn:hover {
@@ -1531,12 +1697,79 @@
       .bt-badge {
         font-size: 11px;
         font-weight: 600;
-        padding: 3px 8px;
+        padding: 2px 7px;
         border-radius: 12px;
         background: rgba(41, 98, 255, 0.15);
         color: #5b8cff;
         border: 1px solid rgba(41, 98, 255, 0.3);
-        margin-left: auto;
+        white-space: nowrap;
+        flex-shrink: 0;
+        margin-left: 0;
+      }
+
+      /* POPOVERS REUTILIZABLES PARA TOOLBARS COMPACTAS */
+      .qv-popover-trigger[aria-expanded="true"] {
+        background-color: rgba(41, 98, 255, 0.2);
+        border-color: var(--brand-blue);
+        color: #fff;
+      }
+      .qv-popover {
+        position: fixed;
+        z-index: 9000;
+        display: none;
+        min-width: 245px;
+        max-width: calc(100vw - 16px);
+        background: #171b26;
+        border: 1px solid #2a2e39;
+        border-radius: 8px;
+        padding: 10px 12px;
+        box-shadow: 0 12px 28px rgba(0, 0, 0, 0.58);
+        flex-direction: column;
+        gap: 10px;
+        box-sizing: border-box;
+      }
+      .qv-popover.open {
+        display: flex;
+      }
+      .qv-popover-section {
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+        padding-bottom: 8px;
+        border-bottom: 1px solid rgba(42, 46, 57, 0.7);
+      }
+      .qv-popover-section:last-child {
+        padding-bottom: 0;
+        border-bottom: none;
+      }
+      .qv-popover-title {
+        font-size: 10px;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.6px;
+        color: var(--text-muted);
+      }
+      .qv-popover-row {
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+      }
+      .qv-popover-row > label {
+        font-size: 11px;
+        color: #d1d4dc;
+        font-weight: 600;
+      }
+      .qv-popover-actions {
+        display: grid;
+        grid-template-columns: 1fr;
+        gap: 6px;
+      }
+      .qv-popover .bt-select,
+      .qv-popover .bt-btn {
+        width: 100%;
+        max-width: none;
+        justify-content: flex-start;
+        box-sizing: border-box;
       }
 
       /* ÁREA DE GRÁFICO DE BACKTESTING */
@@ -1607,32 +1840,36 @@
       }
 
       .tester-header {
-        height: 36px;
         min-height: 36px;
+        height: auto;
         background-color: #171b26;
         border-bottom: 1px solid var(--border-color);
         display: flex;
+        flex-wrap: wrap;
         align-items: center;
         justify-content: space-between;
+        gap: 4px;
         padding: 0 10px;
       }
       .tester-tabs {
         display: flex;
+        flex-wrap: wrap;
         gap: 2px;
-        height: 100%;
+        min-height: 34px;
       }
       .tester-tab-btn {
         background: transparent;
         border: none;
         border-bottom: 2px solid transparent;
         color: var(--text-muted);
-        font-size: 12px;
+        font-size: 11.5px;
         font-weight: 600;
-        padding: 0 12px;
+        padding: 6px 9px;
         cursor: pointer;
         display: flex;
         align-items: center;
-        gap: 6px;
+        gap: 5px;
+        white-space: nowrap;
         transition: all 0.15s;
       }
       .tester-tab-btn:hover {
@@ -1648,15 +1885,17 @@
         display: flex;
         align-items: center;
         gap: 4px;
+        flex-wrap: wrap;
       }
       .tester-ctrl-btn {
         background: transparent;
         border: none;
         color: var(--text-muted);
-        font-size: 14px;
+        font-size: 11.5px;
         cursor: pointer;
-        padding: 4px 6px;
+        padding: 3px 6px;
         border-radius: 4px;
+        white-space: nowrap;
       }
       .tester-ctrl-btn:hover {
         color: #fff;
@@ -1744,6 +1983,119 @@
       .m-label { color: var(--text-muted); }
       .m-val { font-weight: 600; color: #fff; }
 
+      /* PROPUESTA B: SWITCHER MULTI-ACTIVO, FOCUS TRADE BANNER, IS/OOS Y HEATMAP */
+      #bt-multi-chart-switcher {
+        position: absolute;
+        top: 38px;
+        left: 12px;
+        z-index: 12;
+        display: none;
+        flex-wrap: wrap;
+        gap: 4px;
+      }
+      .bt-sym-pill {
+        background: rgba(19, 23, 34, 0.9);
+        border: 1px solid #2a2e39;
+        color: #9598a1;
+        font-size: 11px;
+        font-weight: 600;
+        padding: 3px 8px;
+        border-radius: 999px;
+        cursor: pointer;
+      }
+      .bt-sym-pill:hover {
+        color: #fff;
+        border-color: var(--brand-blue);
+      }
+      .bt-sym-pill.active {
+        background: rgba(41, 98, 255, 0.25);
+        border-color: var(--brand-blue);
+        color: #fff;
+      }
+      #bt-trade-focus-banner {
+        position: absolute;
+        top: 8px;
+        right: 74px;
+        z-index: 14;
+        display: none;
+        align-items: center;
+        gap: 8px;
+        padding: 4px 10px;
+        border-radius: 6px;
+        background: rgba(19, 23, 34, 0.92);
+        border: 1px solid rgba(41, 98, 255, 0.55);
+        color: #e0e3eb;
+        font-size: 11px;
+        font-family: Consolas, Monaco, monospace;
+        box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45);
+      }
+      #btn-bt-clear-focus {
+        background: transparent;
+        border: none;
+        color: #9598a1;
+        cursor: pointer;
+        font-size: 12px;
+        line-height: 1;
+        padding: 0 2px;
+      }
+      #btn-bt-clear-focus:hover {
+        color: #fff;
+      }
+      .bt-oos-verdict {
+        padding: 2px 7px;
+        border-radius: 4px;
+        font-size: 10px;
+        font-weight: 700;
+      }
+      .bt-oos-verdict.robusta {
+        background: rgba(8, 153, 129, 0.2);
+        color: #089981;
+      }
+      .bt-oos-verdict.estable {
+        background: rgba(41, 98, 255, 0.2);
+        color: #6b9cff;
+      }
+      .bt-oos-verdict.sobreajustada {
+        background: rgba(242, 54, 69, 0.2);
+        color: #f23645;
+      }
+      .bt-oos-verdict.insuficiente {
+        background: rgba(120, 123, 134, 0.2);
+        color: #9598a1;
+      }
+      .bt-heatmap-table {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 10px;
+        font-family: Consolas, Monaco, monospace;
+        text-align: center;
+      }
+      .bt-heatmap-table th {
+        color: var(--text-muted);
+        padding: 4px;
+        border-bottom: 1px solid var(--border-color);
+        font-weight: 600;
+      }
+      .bt-heatmap-table td {
+        padding: 4px 3px;
+        border-bottom: 1px solid rgba(255, 255, 255, 0.04);
+      }
+      .hm-cell {
+        border-radius: 3px;
+        font-weight: 600;
+      }
+      .hm-pos {
+        color: #00e676;
+        background: rgba(8, 153, 129, 0.2);
+      }
+      .hm-neg {
+        color: #ff6b78;
+        background: rgba(242, 54, 69, 0.2);
+      }
+      .hm-zero {
+        color: #787b86;
+      }
+
       /* TAB 2: CURVA DE CAPITAL Y DRAWDOWN */
       .equity-header-bar {
         display: flex;
@@ -1789,6 +2141,96 @@
         border: 1px solid var(--border-color);
         border-radius: 4px;
         background: #131722;
+      }
+
+      /* PROPUESTA C: LAB CUANTITATIVO (GRID 2D, WALK-FORWARD, COMPARADOR A/B) */
+      .qlab-subtabs {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        margin-bottom: 10px;
+        border-bottom: 1px solid var(--border-color);
+        padding-bottom: 8px;
+      }
+      .qlab-subtab-btn {
+        background: #131722;
+        border: 1px solid var(--border-color);
+        color: var(--text-muted);
+        font-size: 11px;
+        font-weight: 600;
+        padding: 4px 10px;
+        border-radius: 4px;
+        cursor: pointer;
+      }
+      .qlab-subtab-btn:hover { color: #fff; border-color: var(--brand-blue); }
+      .qlab-subtab-btn.active { background: var(--brand-blue); border-color: var(--brand-blue); color: #fff; }
+      .qlab-panel { display: none; flex-direction: column; gap: 10px; }
+      .qlab-panel.active { display: flex; }
+      .qlab-controls {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 8px;
+        background: #131722;
+        border: 1px solid var(--border-color);
+        border-radius: 6px;
+        padding: 8px 10px;
+        font-size: 11px;
+      }
+      .qlab-num {
+        width: 58px;
+        background: #1a1f2e;
+        border: 1px solid var(--border-color);
+        color: #fff;
+        padding: 3px 6px;
+        border-radius: 4px;
+        font-size: 11px;
+        font-family: monospace;
+      }
+      .qlab-best-banner {
+        display: none;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        padding: 7px 12px;
+        border-radius: 6px;
+        background: rgba(8, 153, 129, 0.14);
+        border: 1px solid rgba(8, 153, 129, 0.45);
+        color: #e0e3eb;
+        font-size: 11px;
+      }
+      .qlab-grid-table, .qlab-wfa-table {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 11px;
+        font-family: Consolas, Monaco, monospace;
+        text-align: center;
+      }
+      .qlab-grid-table th, .qlab-wfa-table th {
+        background: #171b26;
+        color: var(--text-muted);
+        padding: 6px 5px;
+        border: 1px solid #232836;
+      }
+      .qlab-wfa-table td {
+        padding: 6px 5px;
+        border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+      }
+      .qlab-cell {
+        padding: 6px 4px;
+        border: 1px solid #232836;
+        cursor: pointer;
+        transition: transform 0.1s ease, border-color 0.1s ease;
+      }
+      .qlab-cell:hover { border-color: #fff; }
+      .qlab-cell.best { outline: 2px solid #ffb74d; outline-offset: -2px; font-weight: 700; }
+      .qlab-compare-canvas-wrap {
+        width: 100%;
+        height: 180px;
+        background: #131722;
+        border: 1px solid var(--border-color);
+        border-radius: 6px;
+        overflow: hidden;
       }
 
       /* TAB 3: BLOTTER DE OPERACIONES */
@@ -1945,42 +2387,42 @@
         display: flex !important;
       }
       #mt5-toolbar {
-        min-height: 40px;
+        min-height: 38px;
         background-color: var(--bg-panel);
         border-bottom: 1px solid var(--border-color);
         display: flex;
         align-items: center;
-        padding: 4px 12px;
-        gap: 8px;
+        padding: 5px 10px;
+        gap: 6px;
         z-index: 50;
         flex-wrap: wrap;
       }
       #mt5-prop-stats-bar {
-        min-height: 54px;
+        min-height: 44px;
         background: #171b26;
         border-bottom: 1px solid var(--border-color);
         display: flex;
         align-items: center;
-        padding: 6px 14px;
-        gap: 16px;
+        padding: 5px 12px;
+        gap: 12px;
         flex-wrap: wrap;
         overflow-x: auto;
       }
       .mt5-stat-card {
         display: flex;
         flex-direction: column;
-        gap: 2px;
-        min-width: 90px;
+        gap: 1px;
+        min-width: 78px;
       }
       .mt5-stat-lbl {
         font-size: 10px;
         color: var(--text-muted);
         text-transform: uppercase;
-        letter-spacing: 0.5px;
+        letter-spacing: 0.4px;
         font-weight: 600;
       }
       .mt5-stat-val {
-        font-size: 13px;
+        font-size: 12.5px;
         font-weight: 700;
         color: #fff;
         font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, monospace;
@@ -1992,9 +2434,9 @@
         display: flex;
         flex-direction: column;
         gap: 3px;
-        min-width: 140px;
+        min-width: 125px;
         flex: 1;
-        max-width: 200px;
+        max-width: 185px;
       }
       .mt5-gauge-header {
         display: flex;
@@ -2012,7 +2454,7 @@
         font-size: 10px;
       }
       .mt5-gauge-bar {
-        height: 6px;
+        height: 4px;
         background: #2a2e39;
         border-radius: 3px;
         overflow: hidden;
@@ -2026,15 +2468,16 @@
       }
 
       .mt5-badge-status {
-        padding: 4px 10px;
+        padding: 3px 8px;
         border-radius: 4px;
-        font-size: 11px;
+        font-size: 10.5px;
         font-weight: 700;
-        letter-spacing: 0.5px;
+        letter-spacing: 0.4px;
         text-transform: uppercase;
         display: inline-flex;
         align-items: center;
         gap: 4px;
+        white-space: nowrap;
       }
       .status-active {
         background: rgba(8, 153, 129, 0.15);
@@ -2090,11 +2533,12 @@
       }
 
       .mt5-terminal-panel {
-        height: 260px;
-        min-height: 120px;
-        max-height: 85vh;
+        height: 265px;
+        min-height: 140px;
+        max-height: 75vh;
+        flex-shrink: 0;
         background: var(--bg-panel);
-        border-top: 1px solid var(--border-color);
+        border-top: none;
         display: flex;
         flex-direction: column;
         overflow: hidden;
@@ -2108,14 +2552,18 @@
         align-items: center;
         padding: 0 8px;
         gap: 4px;
+        overflow-x: auto;
+        white-space: nowrap;
+        -webkit-overflow-scrolling: touch;
       }
       .mt5-tab-btn {
+        flex-shrink: 0;
         background: transparent;
         border: none;
         color: var(--text-muted);
-        font-size: 12px;
+        font-size: 11.5px;
         font-weight: 600;
-        padding: 6px 12px;
+        padding: 6px 10px;
         cursor: pointer;
         border-bottom: 2px solid transparent;
         transition: all 0.2s;
@@ -2675,6 +3123,699 @@
         height: 16px;
         background: #2a2e39;
       }
+
+      /* ==========================================================================
+         PROPUESTA 1: REDISEÑO MINIMALISTA, DROPDOWNS, FLYOUTS Y MODO ZEN
+         ========================================================================== */
+      .toolbar-dropdown-container {
+        position: relative;
+        display: inline-flex;
+        align-items: center;
+      }
+      .toolbar-dropdown-menu {
+        position: absolute;
+        top: calc(100% + 5px);
+        left: 0;
+        background: #1e222d;
+        border: 1px solid #2a2e39;
+        border-radius: 6px;
+        box-shadow: 0 10px 28px rgba(0, 0, 0, 0.65);
+        z-index: 1050;
+        min-width: 205px;
+        padding: 5px;
+        display: none;
+        flex-direction: column;
+        gap: 2px;
+      }
+      .toolbar-dropdown-menu.open {
+        display: flex;
+      }
+      .toolbar-dropdown-menu .toolbar-dropdown-item,
+      #style-dropdown-menu .style-btn,
+      #tools-dropdown-menu .toolbar-btn {
+        width: 100%;
+        justify-content: flex-start;
+        padding: 7px 10px;
+        height: auto;
+        font-size: 12px;
+        gap: 8px;
+        border-radius: 4px;
+        color: var(--text-primary);
+        background: transparent;
+        border: 1px solid transparent;
+        white-space: nowrap;
+      }
+      .toolbar-dropdown-menu .toolbar-dropdown-item:hover,
+      #style-dropdown-menu .style-btn:hover,
+      #tools-dropdown-menu .toolbar-btn:hover {
+        background: #2a2e39;
+        color: #ffffff;
+      }
+      #style-dropdown-menu .style-btn.active,
+      #tools-dropdown-menu .toolbar-btn.active {
+        color: #6fa0ff;
+        background: rgba(41, 98, 255, 0.14);
+        font-weight: 600;
+      }
+      .toolbar-dropdown-sep {
+        height: 1px;
+        background: #2a2e39;
+        margin: 3px 4px;
+      }
+      .tools-active-dot {
+        width: 6px;
+        height: 6px;
+        border-radius: 50%;
+        background: #2962ff;
+        box-shadow: 0 0 6px rgba(41, 98, 255, 0.8);
+      }
+      .toolbar-right-actions {
+        margin-left: auto;
+        display: flex;
+        align-items: center;
+        gap: 4px;
+      }
+      .toolbar-icon-btn {
+        width: 28px;
+        height: 28px;
+        padding: 0;
+        justify-content: center;
+        color: var(--text-muted);
+      }
+      .toolbar-icon-btn.active {
+        color: #6fa0ff;
+        background: rgba(41, 98, 255, 0.14);
+      }
+
+      /* Grupos de Dibujo SVG + Submenú Flyout Fijo */
+      .tool-group {
+        position: relative;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        width: 100%;
+      }
+      .tool-group-caret {
+        position: absolute;
+        right: 2px;
+        bottom: 2px;
+        width: 10px;
+        height: 10px;
+        padding: 0;
+        border: none;
+        background: transparent;
+        color: var(--text-muted);
+        cursor: pointer;
+        display: flex;
+        align-items: flex-end;
+        justify-content: flex-end;
+        opacity: 0.65;
+        transition: opacity 0.12s ease, color 0.12s ease;
+      }
+      .tool-group:hover .tool-group-caret,
+      .tool-group-caret:hover {
+        opacity: 1;
+        color: #ffffff;
+      }
+      .tool-flyout {
+        position: fixed;
+        display: none;
+        flex-direction: column;
+        gap: 2px;
+        min-width: 196px;
+        padding: 5px;
+        background: #1e222d;
+        border: 1px solid #2a2e39;
+        border-radius: 6px;
+        box-shadow: 0 10px 28px rgba(0, 0, 0, 0.72);
+        z-index: 1200;
+      }
+      .tool-flyout.open {
+        display: flex;
+      }
+      .tool-flyout .sidebar-btn {
+        width: 100%;
+        height: 30px;
+        padding: 0 10px;
+        justify-content: flex-start;
+        gap: 9px;
+        font-size: 12px;
+        color: var(--text-primary);
+        border-radius: 4px;
+      }
+      .tool-flyout .sidebar-btn:hover {
+        background: #2a2e39;
+        color: #ffffff;
+      }
+      .tool-flyout .sidebar-btn.active {
+        background: rgba(41, 98, 255, 0.18);
+        color: #6fa0ff;
+        font-weight: 600;
+      }
+      .sidebar-divider {
+        width: 22px;
+        height: 1px;
+        background: var(--border-color);
+        margin: 4px 0;
+        flex-shrink: 0;
+      }
+
+      /* Watchlist colapsable en Desktop */
+      #watchlist-edge-handle {
+        display: none;
+      }
+      @media (min-width: 769px) {
+        #right-watchlist {
+          transition: none;
+        }
+        body.watchlist-collapsed #right-watchlist {
+          width: 0 !important;
+          min-width: 0 !important;
+          border-left: none !important;
+          opacity: 0;
+          pointer-events: none;
+          overflow: hidden;
+        }
+        body.watchlist-collapsed:not(.zen-mode) #watchlist-edge-handle {
+          position: absolute;
+          right: 0;
+          top: 50%;
+          transform: translateY(-50%);
+          width: 16px;
+          height: 54px;
+          background: rgba(30, 34, 45, 0.92);
+          border: 1px solid var(--border-color);
+          border-right: none;
+          border-radius: 6px 0 0 6px;
+          color: var(--text-muted);
+          cursor: pointer;
+          z-index: 95;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          font-size: 11px;
+          transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+        }
+        body.watchlist-collapsed:not(.zen-mode) #watchlist-edge-handle:hover {
+          background: #2a2e39;
+          color: #ffffff;
+          border-color: var(--brand-blue);
+        }
+      }
+      @media (max-width: 768px) {
+        #watchlist-edge-handle {
+          display: none !important;
+        }
+        #zen-exit-pill {
+          top: 8px;
+          right: 8px;
+        }
+      }
+
+      /* MODO ZEN */
+      body.zen-mode {
+        grid-template-rows: 1fr !important;
+      }
+      body.zen-mode #master-navigation-bar,
+      body.zen-mode #top-toolbar,
+      body.zen-mode #bottom-toolbar,
+      body.zen-mode #left-sidebar,
+      body.zen-mode #right-watchlist,
+      body.zen-mode #watchlist-edge-handle {
+        display: none !important;
+      }
+      #zen-exit-pill {
+        position: absolute;
+        top: 10px;
+        right: 12px;
+        z-index: 120;
+        display: none;
+        align-items: center;
+        gap: 6px;
+        padding: 5px 10px;
+        border-radius: 999px;
+        background: rgba(30, 34, 45, 0.82);
+        border: 1px solid rgba(42, 46, 57, 0.9);
+        color: #d1d4dc;
+        font-size: 11px;
+        font-weight: 600;
+        cursor: pointer;
+        backdrop-filter: blur(6px);
+        opacity: 0.45;
+        transition: opacity 0.2s ease, border-color 0.2s ease;
+      }
+      body.zen-mode #zen-exit-pill {
+        display: flex;
+      }
+      #zen-exit-pill:hover {
+        opacity: 1;
+        border-color: var(--brand-blue);
+        color: #ffffff;
+      }
+
+      /* PACK PRO: LEYENDA, TELEMETRÍA, COUNTDOWN, OVERLAYS Y COMMAND PALETTE */
+      .legend-source-dot {
+        display: inline-block;
+        width: 7px;
+        height: 7px;
+        border-radius: 50%;
+        margin-right: 6px;
+        vertical-align: middle;
+        background: #f0b90b;
+        box-shadow: 0 0 6px rgba(240, 185, 11, 0.55);
+      }
+      .legend-source-dot.src-binance {
+        background: #089981;
+        box-shadow: 0 0 7px rgba(8, 153, 129, 0.75);
+      }
+      .legend-source-dot.src-mt5 {
+        background: #3888ff;
+        box-shadow: 0 0 7px rgba(56, 136, 255, 0.75);
+      }
+      .legend-source-dot.src-yahoo {
+        background: #f0b90b;
+        box-shadow: 0 0 7px rgba(240, 185, 11, 0.65);
+      }
+      .legend-countdown-chip {
+        display: inline-flex;
+        align-items: center;
+        padding: 1px 6px;
+        margin-left: 6px;
+        border-radius: 4px;
+        font-size: 10px;
+        font-weight: 700;
+        background: rgba(41, 98, 255, 0.14);
+        color: #9bbcff;
+        border: 1px solid rgba(41, 98, 255, 0.35);
+        vertical-align: middle;
+      }
+      #chart-telemetry-tooltip {
+        position: absolute;
+        top: 38px;
+        left: 8px;
+        z-index: 65;
+        display: none;
+        min-width: 245px;
+        max-width: 320px;
+        padding: 10px 12px;
+        border-radius: 8px;
+        background: rgba(19, 23, 34, 0.94);
+        border: 1px solid rgba(42, 46, 57, 0.95);
+        box-shadow: 0 12px 30px rgba(0, 0, 0, 0.5);
+        backdrop-filter: blur(8px);
+        font-size: 11px;
+        color: #d1d4dc;
+        pointer-events: none;
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      }
+      .telem-header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        margin-bottom: 7px;
+        padding-bottom: 6px;
+        border-bottom: 1px solid rgba(42, 46, 57, 0.9);
+        font-weight: 700;
+        color: #ffffff;
+      }
+      .telem-badge {
+        font-size: 10px;
+        padding: 2px 6px;
+        border-radius: 4px;
+        font-weight: 600;
+      }
+      .telem-grid {
+        display: grid;
+        grid-template-columns: 1fr auto;
+        gap: 4px 14px;
+        font-variant-numeric: tabular-nums;
+      }
+      .telem-lbl {
+        color: #787b86;
+      }
+      .telem-val {
+        color: #e0e3eb;
+        font-family: Consolas, Monaco, monospace;
+        font-weight: 600;
+        text-align: right;
+      }
+      #candle-countdown-badge {
+        position: absolute;
+        right: 4px;
+        top: 0;
+        z-index: 42;
+        display: none;
+        padding: 1px 6px;
+        border-radius: 3px;
+        background: rgba(30, 34, 45, 0.95);
+        border: 1px solid rgba(41, 98, 255, 0.5);
+        color: #9bbcff;
+        font-family: Consolas, Monaco, monospace;
+        font-size: 10px;
+        font-weight: 700;
+        font-variant-numeric: tabular-nums;
+        pointer-events: none;
+        white-space: nowrap;
+        box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35);
+      }
+      #chart-pro-overlays {
+        position: absolute;
+        inset: 0;
+        pointer-events: none;
+        z-index: 44;
+        overflow: hidden;
+      }
+      .chart-pro-pill {
+        position: absolute;
+        right: 72px;
+        transform: translateY(-50%);
+        pointer-events: auto;
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        padding: 2px 7px;
+        border-radius: 4px;
+        font-family: Consolas, Monaco, monospace;
+        font-size: 10px;
+        font-weight: 700;
+        font-variant-numeric: tabular-nums;
+        cursor: ns-resize;
+        user-select: none;
+        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.45);
+        border: 1px solid transparent;
+        white-space: nowrap;
+      }
+      .chart-pro-pill.pill-alert {
+        background: rgba(240, 185, 11, 0.94);
+        border-color: #ffd54f;
+        color: #131722;
+      }
+      .chart-pro-pill.pill-tp {
+        background: rgba(8, 153, 129, 0.94);
+        border-color: #26c6da;
+        color: #ffffff;
+      }
+      .chart-pro-pill.pill-entry {
+        background: rgba(41, 98, 255, 0.94);
+        border-color: #6b9cff;
+        color: #ffffff;
+        cursor: default;
+      }
+      .chart-pro-pill.pill-sl {
+        background: rgba(242, 54, 69, 0.94);
+        border-color: #ff7b86;
+        color: #ffffff;
+      }
+      .pill-close-btn {
+        background: transparent;
+        border: none;
+        color: inherit;
+        cursor: pointer;
+        padding: 0 2px;
+        font-size: 11px;
+        line-height: 1;
+        opacity: 0.78;
+      }
+      .pill-close-btn:hover {
+        opacity: 1;
+      }
+      #order-overlay {
+        align-items: center;
+      }
+      #quick-order-qty {
+        width: 48px;
+        height: 36px;
+        background: #131722;
+        border: 1px solid #2a2e39;
+        border-radius: 3px;
+        color: #e0e3eb;
+        font-family: Consolas, Monaco, monospace;
+        font-size: 11px;
+        font-weight: 600;
+        text-align: center;
+        outline: none;
+      }
+      #quick-order-qty:focus {
+        border-color: var(--brand-blue);
+      }
+      #btn-close-order-overlay {
+        width: 22px;
+        height: 36px;
+        border: none;
+        border-radius: 3px;
+        background: rgba(255, 255, 255, 0.05);
+        color: #787b86;
+        cursor: pointer;
+        font-size: 12px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+      }
+      #btn-close-order-overlay:hover {
+        background: rgba(242, 54, 69, 0.2);
+        color: #ff8a93;
+      }
+      #command-palette-modal {
+        position: fixed;
+        inset: 0;
+        z-index: 1400;
+        display: none;
+        align-items: flex-start;
+        justify-content: center;
+        padding-top: 10vh;
+        background: rgba(11, 14, 20, 0.65);
+        backdrop-filter: blur(5px);
+      }
+      .cmd-pal-card {
+        width: min(560px, 92vw);
+        max-height: 70vh;
+        background: #1e222d;
+        border: 1px solid #32394a;
+        border-radius: 10px;
+        box-shadow: 0 22px 54px rgba(0, 0, 0, 0.65);
+        display: flex;
+        flex-direction: column;
+        overflow: hidden;
+      }
+      .cmd-pal-input-row {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        padding: 12px 14px;
+        border-bottom: 1px solid #2a2e39;
+        background: #161a24;
+      }
+      #command-palette-input {
+        flex: 1;
+        background: transparent;
+        border: none;
+        outline: none;
+        color: #ffffff;
+        font-size: 14px;
+        font-family: inherit;
+      }
+      .cmd-pal-esc-hint {
+        font-size: 10px;
+        color: #787b86;
+        padding: 2px 6px;
+        border: 1px solid #2a2e39;
+        border-radius: 4px;
+        background: #131722;
+      }
+      #command-palette-list {
+        flex: 1;
+        overflow-y: auto;
+        padding: 6px;
+      }
+      .cmd-pal-item {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        padding: 8px 10px;
+        border-radius: 6px;
+        cursor: pointer;
+        color: #d1d4dc;
+        font-size: 12px;
+      }
+      .cmd-pal-item:hover,
+      .cmd-pal-item.active {
+        background: rgba(41, 98, 255, 0.2);
+        color: #ffffff;
+      }
+      .cmd-pal-item-left {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        min-width: 0;
+      }
+      .cmd-pal-item-cat {
+        font-size: 10px;
+        font-weight: 700;
+        color: #787b86;
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+        flex-shrink: 0;
+      }
+      .cmd-pal-kbd {
+        font-size: 10px;
+        font-family: Consolas, Monaco, monospace;
+        color: #9598a1;
+        background: #131722;
+        border: 1px solid #2a2e39;
+        border-radius: 4px;
+        padding: 2px 6px;
+        flex-shrink: 0;
+      }
+      .cmd-pal-footer {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 7px 14px;
+        border-top: 1px solid #2a2e39;
+        background: #161a24;
+        color: #787b86;
+        font-size: 10px;
+      }
+      #chart-pro-toast {
+        position: fixed;
+        bottom: 48px;
+        right: 20px;
+        z-index: 1500;
+        display: none;
+        min-width: 240px;
+        max-width: 360px;
+        padding: 10px 14px;
+        border-radius: 8px;
+        background: rgba(30, 34, 45, 0.96);
+        border: 1px solid rgba(41, 98, 255, 0.55);
+        box-shadow: 0 10px 26px rgba(0, 0, 0, 0.5);
+        color: #e0e3eb;
+        font-size: 12px;
+        font-weight: 500;
+        backdrop-filter: blur(6px);
+      }
+      @media (max-width: 768px) {
+        #candle-countdown-badge {
+          font-size: 9px;
+          padding: 1px 4px;
+        }
+        .chart-pro-pill {
+          right: 54px;
+          font-size: 9px;
+          padding: 1px 5px;
+        }
+        #chart-pro-toast {
+          bottom: 64px;
+          right: 10px;
+          left: 10px;
+          max-width: none;
+        }
+        /* MT5 Runner & Backtesting Responsive para Smartphone */
+        #backtest-toolbar > .bt-toolbar-group,
+        #backtest-toolbar > .bt-toolbar-right,
+        #mt5-toolbar > div {
+          flex-wrap: wrap !important;
+          max-width: 100% !important;
+          margin-left: 0 !important;
+        }
+        #tester-strategy-select,
+        #bt-symbol-select,
+        #bt-multi-symbols-input,
+        #mt5-bot-select,
+        #mt5-symbol-select,
+        #mt5-tier-select,
+        #mt5-runner-mode-select {
+          min-width: 0 !important;
+          max-width: 100% !important;
+        }
+        #mt5-runner-workspace {
+          overflow-y: auto !important;
+        }
+        #mt5-toolbar {
+          padding: 6px 8px !important;
+          gap: 5px !important;
+          max-height: none !important;
+          overflow: visible !important;
+          flex-shrink: 0 !important;
+        }
+        #mt5-prop-stats-bar {
+          padding: 6px 8px !important;
+          gap: 8px !important;
+          overflow-x: visible !important;
+          flex-shrink: 0 !important;
+        }
+        .mt5-stat-card {
+          min-width: calc(50% - 8px) !important;
+          flex: 1 1 calc(50% - 8px);
+        }
+        .mt5-gauge-container {
+          min-width: 100% !important;
+          max-width: none !important;
+        }
+        #mt5-chart-area {
+          min-height: 185px !important;
+          height: 210px !important;
+          flex: 0 0 auto !important;
+        }
+        #mt5-splitter {
+          display: none !important;
+        }
+        .mt5-terminal-panel {
+          flex: 1 1 auto !important;
+          height: auto !important;
+          min-height: 260px !important;
+          max-height: none !important;
+        }
+        .mt5-table thead {
+          display: none;
+        }
+        .mt5-table,
+        .mt5-table tbody,
+        .mt5-table tr,
+        .mt5-table td {
+          display: block;
+          width: 100%;
+          box-sizing: border-box;
+        }
+        .mt5-table tr {
+          background: #171b26;
+          border: 1px solid #2a2e39;
+          border-radius: 6px;
+          margin: 8px;
+          width: calc(100% - 16px);
+          padding: 6px 10px;
+        }
+        .mt5-table td {
+          display: flex;
+          justify-content: space-between;
+          align-items: center;
+          padding: 4px 0;
+          border-bottom: 1px solid rgba(42, 46, 57, 0.35);
+          white-space: normal;
+          text-align: right;
+        }
+        .mt5-table td:last-child {
+          border-bottom: none;
+        }
+        .mt5-table td[data-label]::before {
+          content: attr(data-label);
+          color: #787b86;
+          font-weight: 600;
+          font-size: 10px;
+          text-align: left;
+          margin-right: 10px;
+          flex-shrink: 0;
+        }
+        .mt5-table td[colspan] {
+          display: block;
+          text-align: center !important;
+        }
+        .mt5-table td[colspan]::before {
+          content: none;
+        }
+      }
     </style>
   </head>
   <body>
@@ -2825,9 +3966,52 @@ if (ta.crossunder(ta.ema(close, 20), ta.sma(close, 50)))
 
         <div class="modal-footer" style="display: flex; justify-content: space-between; align-items: center;">
           <div style="font-size: 11px; color: var(--text-muted);">
-            ⚡ Cotizaciones en vivo vía Yahoo Finance. Límite de <strong>20 activos</strong> simultáneos.
+            ⚡ Cotizaciones en vivo: <strong>Binance WS (Cripto 15ms)</strong> / <strong>MT5 Bridge (Forex & Oro &lt;1ms)</strong> / Yahoo (Fallback). Límite de <strong>20 activos</strong>.
           </div>
           <button id="btn-modal-watchlist-close-done" class="editor-btn">Listo / Cerrar</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- MODAL CONFIGURACIÓN MT5 BRIDGE (VPS / LOCAL) -->
+    <div id="modal-mt5-bridge-config" class="modal-overlay" style="display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.7); z-index:99999; justify-content:center; align-items:center;">
+      <div class="modal-content" style="background:#1e222d; border:1px solid #2a2e39; border-radius:8px; width:480px; max-width:92%; padding:20px; box-shadow:0 8px 32px rgba(0,0,0,0.6); color:#d1d4dc;">
+        <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid #2a2e39; padding-bottom:12px; margin-bottom:16px;">
+          <h3 style="margin:0; font-size:15px; color:#fff; display:flex; align-items:center; gap:8px;">
+            🔌 Conexión MT5 Bridge (VPS / Local)
+          </h3>
+          <button id="btn-close-mt5-bridge-modal" class="close-btn" style="background:none; border:none; color:#787b86; font-size:18px; cursor:pointer;">&times;</button>
+        </div>
+        <p style="font-size:12px; color:#787b86; margin-top:0; margin-bottom:14px; line-height:1.5;">
+          Conecta tu QuantVisor local al MetaTrader 5 que corre en tu <strong>VPS 24/7</strong> o en tu <strong>PC local</strong> para obtener cotizaciones institucionales sin delay.
+        </p>
+        <div style="display:flex; flex-direction:column; gap:12px; margin-bottom:16px;">
+          <div>
+            <label style="display:block; font-size:11px; font-weight:bold; color:#a3a6af; margin-bottom:4px;">Dirección IP / Dominio del VPS:</label>
+            <input type="text" id="input-mt5-bridge-host" placeholder="ej. 127.0.0.1 o IP_DE_TU_VPS" style="width:100%; box-sizing:border-box; background:#131722; border:1px solid #2a2e39; color:#fff; padding:8px 12px; border-radius:6px; font-size:12px; outline:none;" />
+            <span style="font-size:10px; color:#787b86; display:block; margin-top:3px;">
+              Usa <code>127.0.0.1</code> si MT5 corre en esta misma PC, o la <strong>IP pública de tu VPS</strong> (ej. <code>195.201.88.12</code>).
+            </span>
+          </div>
+          <div style="display:flex; gap:10px;">
+            <div style="flex:1;">
+              <label style="display:block; font-size:11px; font-weight:bold; color:#a3a6af; margin-bottom:4px;">Puerto REST:</label>
+              <input type="text" id="input-mt5-bridge-http-port" value="8765" style="width:100%; box-sizing:border-box; background:#131722; border:1px solid #2a2e39; color:#fff; padding:8px 12px; border-radius:6px; font-size:12px; outline:none;" />
+            </div>
+            <div style="flex:1;">
+              <label style="display:block; font-size:11px; font-weight:bold; color:#a3a6af; margin-bottom:4px;">Puerto WebSocket:</label>
+              <input type="text" id="input-mt5-bridge-ws-port" value="8766" style="width:100%; box-sizing:border-box; background:#131722; border:1px solid #2a2e39; color:#fff; padding:8px 12px; border-radius:6px; font-size:12px; outline:none;" />
+            </div>
+          </div>
+          <div id="mt5-bridge-test-status" style="font-size:11px; padding:8px 12px; border-radius:6px; background:#131722; border:1px solid #2a2e39; color:#787b86; min-height:18px;">
+            Estado: Esperando prueba de conexión...
+          </div>
+        </div>
+        <div style="display:flex; justify-content:space-between; align-items:center;">
+          <button id="btn-test-mt5-bridge" class="editor-btn" style="background:#2a2e39; color:#fff; padding:7px 14px; font-size:12px; cursor:pointer;">🔍 Probar Ping / Conexión</button>
+          <div style="display:flex; gap:8px;">
+            <button id="btn-save-mt5-bridge" class="editor-btn" style="background:#2962ff; color:#fff; padding:7px 16px; font-size:12px; font-weight:bold; cursor:pointer;">Guardar y Conectar</button>
+          </div>
         </div>
       </div>
     </div>
@@ -2899,23 +4083,41 @@ if (ta.crossunder(ta.ema(close, 20), ta.sma(close, 50)))
 
       <div class="toolbar-divider"></div>
 
-      <div class="style-group">
-        <button class="toolbar-btn style-btn active" data-style="candles" title="Velas Japonesas">Velas</button>
-        <button class="toolbar-btn style-btn" data-style="line" title="Gráfico de Línea">Línea</button>
-        <button class="toolbar-btn style-btn" data-style="area" title="Gráfico de Área">Área</button>
+      <!-- SELECTOR COMPACTO DE ESTILO DE GRÁFICO -->
+      <div class="toolbar-dropdown-container desktop-only" id="style-dropdown-container">
+        <button id="btn-chart-style" class="toolbar-btn" title="Estilo de gráfico">
+          <span id="btn-chart-style-icon" style="display:inline-flex; align-items:center;">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5v14"/><rect x="7" y="8" width="4" height="7" rx="0.5"/><path d="M17 3v18"/><rect x="15" y="7" width="4" height="9" rx="0.5"/></svg>
+          </span>
+          <span style="font-size: 10px; opacity: 0.7;">▾</span>
+        </button>
+        <div id="style-dropdown-menu" class="toolbar-dropdown-menu style-group">
+          <button class="toolbar-btn style-btn active" data-style="candles" title="Velas Japonesas">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5v14"/><rect x="7" y="8" width="4" height="7" rx="0.5"/><path d="M17 3v18"/><rect x="15" y="7" width="4" height="9" rx="0.5"/></svg>
+            <span>Velas</span>
+          </button>
+          <button class="toolbar-btn style-btn" data-style="line" title="Gráfico de Línea">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 17 9 11 13 15 21 7"/></svg>
+            <span>Línea</span>
+          </button>
+          <button class="toolbar-btn style-btn" data-style="area" title="Gráfico de Área">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17l6-6 4 4 8-8v12H3z"/></svg>
+            <span>Área</span>
+          </button>
+        </div>
       </div>
-
-      <div class="toolbar-divider desktop-only"></div>
 
       <!-- BOTÓN BAR REPLAY (REPETICIÓN DE VELAS) -->
       <button id="btn-bar-replay" class="toolbar-btn desktop-only" title="Simulador de Repetición de Velas (Bar Replay)">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 19 2 12 11 5 11 19"/><polygon points="22 19 13 12 22 5 22 19"/></svg>
         <span>Replay</span>
       </button>
 
       <!-- SELECTOR MULTI-GRÁFICO (PANTALLA DIVIDIDA) -->
       <div class="layout-dropdown-container desktop-only">
         <button id="btn-chart-layout" class="toolbar-btn" title="Distribución de Gráficos (Pantalla Dividida)">
-          <span>Diseño</span> ▾
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="12" y1="3" x2="12" y2="21"/><line x1="3" y1="12" x2="21" y2="12"/></svg>
+          <span>Diseño</span> <span style="font-size: 10px; opacity: 0.7;">▾</span>
         </button>
         <div id="layout-dropdown-menu" class="layout-dropdown-menu" style="display: none;">
           <div class="layout-menu-item active" data-layout="1">
@@ -2944,39 +4146,208 @@ if (ta.crossunder(ta.ema(close, 20), ta.sma(close, 50)))
       <div class="toolbar-divider desktop-only"></div>
 
       <button id="btn-indicadores" class="toolbar-btn desktop-only">fx Indicadores</button>
-      <button id="btn-pine-modal-open" class="toolbar-btn desktop-only">Editor Pine Script</button>
-      <button id="btn-toggle-sentinel" class="toolbar-btn desktop-only" title="Prop Firm Risk Sentinel HUD">Sentinel</button>
-      <button id="btn-toggle-news" class="toolbar-btn desktop-only" title="Líneas del Calendario Económico">Noticias</button>
-      <button id="btn-cargar-csv" class="toolbar-btn desktop-only">📁 Cargar CSV</button>
+
+      <!-- MENÚ COMPACTO DE HERRAMIENTAS AVANZADAS -->
+      <div class="toolbar-dropdown-container desktop-only" id="tools-dropdown-container">
+        <button id="btn-tools-menu" class="toolbar-btn" title="Herramientas y módulos avanzados">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.77 1.02 1.4 1.13H21a2 2 0 0 1 0 4h-.09c-.63.11-1.14.53-1.51 1.13z"/></svg>
+          <span>Herramientas</span>
+          <span id="tools-active-dot" class="tools-active-dot" style="display:none;"></span>
+          <span style="font-size: 10px; opacity: 0.7;">▾</span>
+        </button>
+        <div id="tools-dropdown-menu" class="toolbar-dropdown-menu">
+          <button id="btn-open-command-palette" class="toolbar-btn toolbar-dropdown-item" title="Abrir Paleta de Comandos y Atajos (Ctrl+K)">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+            <span>Paleta de Comandos (Ctrl+K)</span>
+          </button>
+          <div class="toolbar-dropdown-sep"></div>
+          <button id="btn-pine-modal-open" class="toolbar-btn toolbar-dropdown-item">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
+            <span>Editor Pine Script</span>
+          </button>
+          <button id="btn-toggle-sentinel" class="toolbar-btn toolbar-dropdown-item" title="Prop Firm Risk Sentinel HUD">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+            <span>Prop Firm Sentinel</span>
+          </button>
+          <button id="btn-toggle-news" class="toolbar-btn toolbar-dropdown-item" title="Líneas del Calendario Económico">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+            <span>Calendario Noticias</span>
+          </button>
+          <button id="btn-cargar-csv" class="toolbar-btn toolbar-dropdown-item">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+            <span>Cargar CSV histórico</span>
+          </button>
+          <button id="btn-topbar-mt5-bridge-config" class="toolbar-btn toolbar-dropdown-item" title="Configurar conexión con MT5 en VPS o Local">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="7" rx="2"/><rect x="2" y="14" width="20" height="7" rx="2"/><line x1="6" y1="6.5" x2="6.01" y2="6.5"/><line x1="6" y1="17.5" x2="6.01" y2="17.5"/></svg>
+            <span>Conexión VPS / MT5</span>
+          </button>
+          <div class="toolbar-dropdown-sep"></div>
+          <button id="btn-toggle-order-overlay" class="toolbar-btn toolbar-dropdown-item" title="Mostrar u ocultar botones rápidos de compra/venta">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="7 10 12 5 17 10"/><polyline points="17 14 12 19 7 14"/></svg>
+            <span>Botones Comprar / Vender</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- ACCIONES DERECHA: MODO ZEN Y PANEL SEGUIMIENTO -->
+      <div class="toolbar-right-actions desktop-only">
+        <button id="btn-toggle-zen" class="toolbar-btn toolbar-icon-btn" title="Modo Zen (F)">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg>
+        </button>
+        <button id="btn-toggle-watchlist" class="toolbar-btn toolbar-icon-btn active" title="Mostrar/Ocultar Seguimiento (W)">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="15" y1="3" x2="15" y2="21"/></svg>
+        </button>
+      </div>
       <input type="file" id="csv-file-input" accept=".csv,.txt" style="display: none;">
     </div>
 
     <!-- MAIN WORKSPACE -->
     <div id="main-workspace">
-      <!-- SIDEBAR IZQUIERDA (HERRAMIENTAS DIBUJO) -->
+      <!-- SIDEBAR IZQUIERDA (HERRAMIENTAS DIBUJO AGRUPADAS CON SVG MONOCROMÁTICOS) -->
       <div id="left-sidebar">
-        <button id="btn-cursor" class="sidebar-btn active" title="Cruz / Cursor">🔍</button>
-        <button id="btn-magnet" class="sidebar-btn" title="Modo Imán (Enganche automático a OHLC de velas)">🧲</button>
-        <button id="btn-tendencia" class="sidebar-btn" title="Línea de Tendencia">╱</button>
-        <button id="btn-ray" class="sidebar-btn" title="Rayo Extendido">↗️</button>
-        <button id="btn-horzline" class="sidebar-btn" title="Línea Horizontal">──</button>
-        <button id="btn-vertline" class="sidebar-btn" title="Línea Vertical">┊</button>
-        <button id="btn-fibo" class="sidebar-btn" title="Retroceso Fibonacci">📐</button>
-        <button id="btn-fibext" class="sidebar-btn" title="Extensión Fibonacci">📊</button>
-        <button id="btn-rect" class="sidebar-btn" title="Zona Oferta/Demanda (Rectángulo)">⬛</button>
-        <button id="btn-ellipse" class="sidebar-btn" title="Zona Elipse">⭕</button>
-        <button id="btn-brush" class="sidebar-btn" title="Pincel Trazo Libre">✏️</button>
-        <button id="btn-text" class="sidebar-btn" title="Anotación de Texto">📝</button>
-        <button id="btn-pricetag" class="sidebar-btn" title="Etiqueta de Precio">📍</button>
-        <button id="btn-longpos" class="sidebar-btn" title="Posición Larga (Long R:R)">🟢</button>
-        <button id="btn-shortpos" class="sidebar-btn" title="Posición Corta (Short R:R)">🔴</button>
-        <button id="btn-ruler" class="sidebar-btn" title="Regla de Medición">📏</button>
-        <button id="btn-avwap" class="sidebar-btn" title="Anchored VWAP (Anclar en 1 vela)" style="font-size: 9px; font-weight: 800;">AVWAP</button>
-        <button id="btn-borrar" class="sidebar-btn" title="Borrar Todos los Dibujos">🗑️</button>
+        <button id="btn-cursor" class="sidebar-btn active" title="Cruz / Cursor">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="3" x2="12" y2="21"/><line x1="3" y1="12" x2="21" y2="12"/><circle cx="12" cy="12" r="2.2"/></svg>
+        </button>
+        <button id="btn-magnet" class="sidebar-btn" title="Modo Imán (Enganche automático a OHLC de velas)">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M6 15v-5a6 6 0 0 1 12 0v5"/><path d="M6 15h3v4H6z"/><path d="M15 15h3v4h-3z"/></svg>
+        </button>
+
+        <div class="tool-group" id="tool-group-lines">
+          <button type="button" class="sidebar-btn tool-group-trigger" data-group="lines" data-active-btn="btn-tendencia" title="Línea de Tendencia">
+            <span class="tool-group-icon" style="display:inline-flex;">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><line x1="4" y1="19" x2="20" y2="5"/><circle cx="4" cy="19" r="2"/><circle cx="20" cy="5" r="2"/></svg>
+            </span>
+          </button>
+          <button type="button" class="tool-group-caret" data-group="lines" title="Más herramientas de líneas">
+            <svg width="6" height="6" viewBox="0 0 6 6" fill="currentColor"><polygon points="6,1 6,6 1,6"/></svg>
+          </button>
+          <div class="tool-flyout" data-group="lines">
+            <button id="btn-tendencia" class="sidebar-btn" title="Línea de Tendencia">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><line x1="4" y1="19" x2="20" y2="5"/><circle cx="4" cy="19" r="2"/><circle cx="20" cy="5" r="2"/></svg>
+              <span>Línea de Tendencia</span>
+            </button>
+            <button id="btn-ray" class="sidebar-btn" title="Rayo Extendido">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><line x1="4" y1="20" x2="20" y2="4"/><polyline points="13 4 20 4 20 11"/><circle cx="4" cy="20" r="2"/></svg>
+              <span>Rayo Extendido</span>
+            </button>
+            <button id="btn-horzline" class="sidebar-btn" title="Línea Horizontal">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><line x1="3" y1="12" x2="21" y2="12"/><circle cx="12" cy="12" r="2"/></svg>
+              <span>Línea Horizontal</span>
+            </button>
+            <button id="btn-vertline" class="sidebar-btn" title="Línea Vertical">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="3" x2="12" y2="21"/><circle cx="12" cy="12" r="2"/></svg>
+              <span>Línea Vertical</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="tool-group" id="tool-group-fibo">
+          <button type="button" class="sidebar-btn tool-group-trigger" data-group="fibo" data-active-btn="btn-fibo" title="Retroceso Fibonacci">
+            <span class="tool-group-icon" style="display:inline-flex;">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><line x1="4" y1="6" x2="20" y2="6"/><line x1="4" y1="12" x2="20" y2="12" stroke-dasharray="3 2"/><line x1="4" y1="18" x2="20" y2="18"/></svg>
+            </span>
+          </button>
+          <button type="button" class="tool-group-caret" data-group="fibo" title="Más herramientas Fibonacci">
+            <svg width="6" height="6" viewBox="0 0 6 6" fill="currentColor"><polygon points="6,1 6,6 1,6"/></svg>
+          </button>
+          <div class="tool-flyout" data-group="fibo">
+            <button id="btn-fibo" class="sidebar-btn" title="Retroceso Fibonacci">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><line x1="4" y1="6" x2="20" y2="6"/><line x1="4" y1="12" x2="20" y2="12" stroke-dasharray="3 2"/><line x1="4" y1="18" x2="20" y2="18"/></svg>
+              <span>Retroceso Fibonacci</span>
+            </button>
+            <button id="btn-fibext" class="sidebar-btn" title="Extensión Fibonacci">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><line x1="4" y1="5" x2="20" y2="5"/><line x1="4" y1="11" x2="20" y2="11" stroke-dasharray="3 2"/><line x1="4" y1="19" x2="20" y2="19"/><polyline points="7 19 12 11 17 14"/></svg>
+              <span>Extensión Fibonacci</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="tool-group" id="tool-group-shapes">
+          <button type="button" class="sidebar-btn tool-group-trigger" data-group="shapes" data-active-btn="btn-rect" title="Zona Oferta/Demanda (Rectángulo)">
+            <span class="tool-group-icon" style="display:inline-flex;">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="6" width="16" height="12" rx="1.5"/></svg>
+            </span>
+          </button>
+          <button type="button" class="tool-group-caret" data-group="shapes" title="Más formas y pincel">
+            <svg width="6" height="6" viewBox="0 0 6 6" fill="currentColor"><polygon points="6,1 6,6 1,6"/></svg>
+          </button>
+          <div class="tool-flyout" data-group="shapes">
+            <button id="btn-rect" class="sidebar-btn" title="Zona Oferta/Demanda (Rectángulo)">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="6" width="16" height="12" rx="1.5"/></svg>
+              <span>Zona Rectángulo</span>
+            </button>
+            <button id="btn-ellipse" class="sidebar-btn" title="Zona Elipse">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="12" rx="8" ry="6"/></svg>
+              <span>Zona Elipse</span>
+            </button>
+            <button id="btn-brush" class="sidebar-btn" title="Pincel Trazo Libre">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M18.37 2.63a2.12 2.12 0 0 1 3 3L11 16l-4 1 1-4z"/><path d="M9 15l-4.5 4.5"/></svg>
+              <span>Pincel Trazo Libre</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="tool-group" id="tool-group-text">
+          <button type="button" class="sidebar-btn tool-group-trigger" data-group="text" data-active-btn="btn-text" title="Anotación de Texto">
+            <span class="tool-group-icon" style="display:inline-flex;">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><polyline points="5 7 5 5 19 5 19 7"/><line x1="12" y1="5" x2="12" y2="19"/><line x1="9" y1="19" x2="15" y2="19"/></svg>
+            </span>
+          </button>
+          <button type="button" class="tool-group-caret" data-group="text" title="Más anotaciones">
+            <svg width="6" height="6" viewBox="0 0 6 6" fill="currentColor"><polygon points="6,1 6,6 1,6"/></svg>
+          </button>
+          <div class="tool-flyout" data-group="text">
+            <button id="btn-text" class="sidebar-btn" title="Anotación de Texto">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><polyline points="5 7 5 5 19 5 19 7"/><line x1="12" y1="5" x2="12" y2="19"/><line x1="9" y1="19" x2="15" y2="19"/></svg>
+              <span>Anotación de Texto</span>
+            </button>
+            <button id="btn-pricetag" class="sidebar-btn" title="Etiqueta de Precio">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"/><circle cx="7" cy="7" r="1.5"/></svg>
+              <span>Etiqueta de Precio</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="tool-group" id="tool-group-measure">
+          <button type="button" class="sidebar-btn tool-group-trigger" data-group="measure" data-active-btn="btn-longpos" title="Posición Larga (Long R:R)">
+            <span class="tool-group-icon" style="display:inline-flex;">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="7" rx="1"/><rect x="4" y="13" width="16" height="7" rx="1"/><line x1="8" y1="7.5" x2="14" y2="7.5"/></svg>
+            </span>
+          </button>
+          <button type="button" class="tool-group-caret" data-group="measure" title="Posiciones, Regla y AVWAP">
+            <svg width="6" height="6" viewBox="0 0 6 6" fill="currentColor"><polygon points="6,1 6,6 1,6"/></svg>
+          </button>
+          <div class="tool-flyout" data-group="measure">
+            <button id="btn-longpos" class="sidebar-btn" title="Posición Larga (Long R:R)">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="7" rx="1"/><rect x="4" y="13" width="16" height="7" rx="1"/><line x1="8" y1="7.5" x2="14" y2="7.5"/></svg>
+              <span>Posición Larga (Long)</span>
+            </button>
+            <button id="btn-shortpos" class="sidebar-btn" title="Posición Corta (Short R:R)">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="7" rx="1"/><rect x="4" y="13" width="16" height="7" rx="1"/><line x1="8" y1="16.5" x2="14" y2="16.5"/></svg>
+              <span>Posición Corta (Short)</span>
+            </button>
+            <button id="btn-ruler" class="sidebar-btn" title="Regla de Medición">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M21.3 8.7L8.7 21.3c-.9.9-2.5.9-3.4 0l-2.6-2.6c-.9-.9-.9-2.5 0-3.4L15.3 2.7c.9-.9 2.5-.9 3.4 0l2.6 2.6c.9.9.9 2.5 0 3.4z"/><line x1="14.5" y1="6.5" x2="17" y2="9"/><line x1="11" y1="10" x2="13.5" y2="12.5"/><line x1="7.5" y1="13.5" x2="10" y2="16"/></svg>
+              <span>Regla de Medición</span>
+            </button>
+            <button id="btn-avwap" class="sidebar-btn" title="Anchored VWAP (Anclar en 1 vela)">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M4 17c4-8 8-8 16-11"/><circle cx="4" cy="17" r="2"/><line x1="4" y1="11" x2="20" y2="4" stroke-dasharray="2 2"/></svg>
+              <span>Anchored VWAP</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="sidebar-divider"></div>
+        <button id="btn-borrar" class="sidebar-btn" title="Borrar Todos los Dibujos">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg>
+        </button>
       </div>
 
       <!-- ÁREA DE GRÁFICOS Y DIVISOR REAJUSTABLE -->
       <div id="chart-container">
+        <button id="zen-exit-pill" type="button" title="Salir de Modo Zen (F o Esc)">
+          <span>Modo Zen</span><span style="opacity:0.7;">· Salir (F)</span>
+        </button>
         <!-- PROP FIRM RISK SENTINEL HUD FLOTANTE -->
         <div id="propfirm-sentinel-hud" class="sentinel-hud" style="display: none;">
           <div class="sentinel-header">
@@ -3088,11 +4459,17 @@ if (ta.crossunder(ta.ema(close, 20), ta.sma(close, 50)))
               <div class="panel-ind-indicator" id="p0-ind-indicator" style="color: #5b8cff; font-size: 10px; font-weight: 600; margin-left: auto; margin-right: 6px; max-width: 180px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;" title="Indicadores del gráfico principal"></div>
             </div>
             <div id="main-chart-container">
+              <div id="chart-watermark" aria-hidden="true">BTC-USD · 1H</div>
               <div id="chart-legend">Cargando datos...</div>
+              <div id="chart-telemetry-tooltip" aria-hidden="true"></div>
+              <div id="candle-countdown-badge" title="Tiempo restante para cierre de vela actual">--:--</div>
+              <div id="chart-pro-overlays"></div>
               <div id="indicators-legend"></div>
               <div id="order-overlay">
                 <button id="btn-sell" class="order-btn"><span>VENDER</span><strong id="sell-price">--</strong></button>
+                <input id="quick-order-qty" type="number" min="0.01" step="0.1" value="1" title="Cantidad / Lotes de orden rápida">
                 <button id="btn-buy" class="order-btn"><span>COMPRAR</span><strong id="buy-price">--</strong></button>
+                <button id="btn-close-order-overlay" type="button" title="Ocultar botones de orden rápida">✕</button>
               </div>
             </div>
             
@@ -3174,6 +4551,7 @@ if (ta.crossunder(ta.ema(close, 20), ta.sma(close, 50)))
         </div>
       </div>
 
+      <button id="watchlist-edge-handle" type="button" title="Mostrar lista de seguimiento (W)">◂</button>
       <!-- WATCHLIST SIDEBAR -->
       <div id="right-watchlist">
         <div class="watchlist-header">
@@ -3247,39 +4625,32 @@ if (ta.crossunder(ta.ema(close, 20), ta.sma(close, 50)))
     <div id="backtest-workspace">
       <!-- BARRA DE CONTROL DEL BACKTESTER -->
       <div id="backtest-toolbar">
-        <div style="display: flex; align-items: center; gap: 6px;">
-          <span style="font-weight: 700; color: #fff; font-size: 13px;">Bot / Estrategia:</span>
-          <select id="tester-strategy-select" class="bt-select" style="min-width: 220px;"></select>
+        <div class="bt-toolbar-group">
+          <select id="tester-strategy-select" class="bt-select" aria-label="Bot / Estrategia" title="Bot / Estrategia activa"></select>
+          <button id="btn-cargar-estrategia" class="bt-btn desktop-only" title="Importar Bot (.mq5 / .ex5 / .json) o Seleccionar de la Flota">
+            📂 Bot
+          </button>
+          <input type="file" id="strategy-file-input" accept=".mq5,.ex5,.json,.txt" style="display: none;" />
         </div>
-        <button id="btn-cargar-estrategia" class="bt-btn desktop-only" title="Importar Bot (.mq5 / .ex5 / .json) o Seleccionar de la Flota">
-          📂 Cargar Bot (.mq5/.ex5/JSON)
-        </button>
-        <input type="file" id="strategy-file-input" accept=".mq5,.ex5,.json,.txt" style="display: none;" />
 
         <div class="toolbar-divider desktop-only"></div>
 
-        <!-- MODO MONO / MULTI-ACTIVO -->
-        <div style="display: flex; align-items: center; gap: 5px;">
-          <span style="font-size: 12px; color: var(--text-muted);">Modo:</span>
-          <select id="bt-mode-select" class="bt-select" style="min-width: 105px;">
+        <!-- MODO MONO / MULTI-ACTIVO Y EJECUCIÓN -->
+        <div class="bt-toolbar-group">
+          <select id="bt-mode-select" class="bt-select" aria-label="Modo de simulación" title="Modo: Mono-Activo o Multi-Activo">
             <option value="single" selected>Mono-Activo</option>
-            <option value="multi">Multi-Activo (Cesta)</option>
+            <option value="multi">Multi-Activo</option>
           </select>
-        </div>
 
-        <div id="bt-single-symbol-wrap" style="display: flex; align-items: center; gap: 6px;">
-          <span style="font-size: 12px; color: var(--text-muted);">Activo:</span>
-          <select id="bt-symbol-select" class="bt-select" style="min-width: 130px;"></select>
-        </div>
+          <div id="bt-single-symbol-wrap" class="bt-toolbar-group">
+            <select id="bt-symbol-select" class="bt-select" aria-label="Activo" title="Activo a simular"></select>
+          </div>
 
-        <div id="bt-multi-symbol-wrap" style="display: none; align-items: center; gap: 6px;">
-          <span style="font-size: 12px; color: #5b8cff; font-weight: 700;">Cesta:</span>
-          <input type="text" id="bt-multi-symbols-input" value="BTC-USD, ETH-USD, XAUUSD" placeholder="BTC-USD, ETH-USD, XAUUSD" style="background: #131722; border: 1px solid #2a2e39; color: #fff; padding: 4px 8px; border-radius: 4px; font-size: 11px; min-width: 180px;" title="Cesta de activos separados por coma para simulación multi-activo paralela" />
-        </div>
+          <div id="bt-multi-symbol-wrap" class="bt-toolbar-group" style="display: none;">
+            <input type="text" id="bt-multi-symbols-input" value="BTC-USD, ETH-USD, XAUUSD" placeholder="BTC-USD, ETH-USD, XAUUSD" style="background: #131722; border: 1px solid #2a2e39; color: #fff; padding: 3px 6px; border-radius: 4px; font-size: 11px;" title="Cesta de activos separados por coma para simulación multi-activo paralela" />
+          </div>
 
-        <div style="display: flex; align-items: center; gap: 6px;">
-          <span style="font-size: 12px; color: var(--text-muted);">TF:</span>
-          <select id="bt-tf-select" class="bt-select">
+          <select id="bt-tf-select" class="bt-select" aria-label="Temporalidad" title="Temporalidad (Timeframe)">
             <option value="1m">1m</option>
             <option value="5m">5m</option>
             <option value="15m">15m</option>
@@ -3289,29 +4660,60 @@ if (ta.crossunder(ta.ema(close, 20), ta.sma(close, 50)))
             <option value="4h">4h</option>
             <option value="1d">1D</option>
           </select>
+
+          <button id="btn-run-backtest" class="bt-btn primary" title="Ejecutar Simulación Cuantitativa">
+            <span>▶ Ejecutar</span>
+          </button>
         </div>
 
-        <div class="toolbar-divider desktop-only"></div>
+        <div class="bt-toolbar-right">
+          <button id="btn-bt-cargar-csv" class="bt-btn desktop-only" style="border-color: #089981; color: #089981;" title="Cargar archivo(s) CSV con histórico o escanear carpeta">
+            📁 CSV
+          </button>
+          <span id="bt-csv-badge" class="bt-badge" style="display:none; background: rgba(8, 153, 129, 0.2); color: #089981; border: 1px solid #089981;">0 CSVs</span>
+          <span id="trades-count-badge" class="bt-badge">0 Operaciones</span>
+          <button id="btn-bt-more-options" type="button" class="bt-btn qv-popover-trigger" data-popover="bt-more-popover" aria-expanded="false" title="Rango histórico, IS/OOS y marcadores">
+            ⚙️ Opciones ▾
+          </button>
+        </div>
+      </div>
 
-        <button id="btn-run-backtest" class="bt-btn primary" title="Ejecutar Simulación Cuantitativa">
-          <span>Ejecutar Backtest</span>
-        </button>
-
-        <button id="btn-tester-markers-toggle" class="bt-btn" title="Mostrar/Ocultar Marcadores de Entrada y Salida">
-          Marcadores: ON
-        </button>
-
-        <button id="btn-bt-cargar-csv" class="bt-btn desktop-only" style="border-color: #089981; color: #089981;" title="Cargar archivo(s) CSV con histórico o escanear carpeta">
-          📁 Cargar CSV / Carpeta
-        </button>
-        <span id="bt-csv-badge" class="bt-badge" style="display:none; background: rgba(8, 153, 129, 0.2); color: #089981; border: 1px solid #089981;">0 CSVs</span>
-
-        <span id="trades-count-badge" class="bt-badge">0 Operaciones</span>
+      <!-- POPOVER DE OPCIONES SECUNDARIAS DE BACKTESTING -->
+      <div id="bt-more-popover" class="qv-popover" role="dialog" aria-label="Opciones avanzadas de backtesting">
+        <div class="qv-popover-section">
+          <div class="qv-popover-title">Rango Histórico</div>
+          <select id="bt-range-select" class="bt-select" aria-label="Rango histórico" title="Ventana histórica del Backtest">
+            <option value="all" selected>Rango: Todo</option>
+            <option value="1m">Último 1M</option>
+            <option value="3m">Últimos 3M</option>
+            <option value="6m">Últimos 6M</option>
+            <option value="1y">Último 1A</option>
+          </select>
+        </div>
+        <div class="qv-popover-section">
+          <div class="qv-popover-title">Validación IS / OOS</div>
+          <select id="bt-oos-select" class="bt-select" aria-label="Validación IS/OOS" title="Validación In-Sample vs Out-of-Sample">
+            <option value="0" selected>IS/OOS: OFF</option>
+            <option value="70">IS 70% / OOS 30%</option>
+            <option value="80">IS 80% / OOS 20%</option>
+          </select>
+        </div>
+        <div class="qv-popover-section">
+          <div class="qv-popover-title">Visualización</div>
+          <button id="btn-tester-markers-toggle" type="button" class="bt-btn" title="Mostrar/Ocultar Marcadores de Entrada y Salida">
+            Marcadores: ON
+          </button>
+        </div>
       </div>
 
       <!-- ÁREA DE GRÁFICO DEDICADO DE BACKTESTING -->
       <div id="backtest-chart-area">
         <div id="backtest-chart-legend">Inicializando gráfico cuantitativo...</div>
+        <div id="bt-multi-chart-switcher"></div>
+        <div id="bt-trade-focus-banner">
+          <span id="bt-trade-focus-text"></span>
+          <button id="btn-bt-clear-focus" type="button" title="Limpiar enfoque del trade">✕</button>
+        </div>
         <div id="backtest-chart-container"></div>
       </div>
 
@@ -3322,16 +4724,27 @@ if (ta.crossunder(ta.ema(close, 20), ta.sma(close, 50)))
       <div id="strategy-tester-panel">
         <div class="tester-header">
           <div class="tester-tabs">
-            <button class="tester-tab-btn active" data-tab="tab-resumen">Resumen del Rendimiento</button>
-            <button class="tester-tab-btn" data-tab="tab-curva">Curva de Capital & DD</button>
-            <button class="tester-tab-btn" data-tab="tab-operaciones">Registro de Operaciones (Blotter)</button>
-            <button class="tester-tab-btn" data-tab="tab-propiedades">Propiedades & Entradas</button>
-            <button class="tester-tab-btn" data-tab="tab-montecarlo">Simulación Monte Carlo</button>
+            <button class="tester-tab-btn active" data-tab="tab-resumen">Resumen</button>
+            <button class="tester-tab-btn" data-tab="tab-curva">Curva &amp; DD</button>
+            <button class="tester-tab-btn" data-tab="tab-operaciones">Operaciones</button>
+            <button class="tester-tab-btn" data-tab="tab-propiedades">Propiedades</button>
+            <button class="tester-tab-btn" data-tab="tab-montecarlo">Monte Carlo</button>
+            <button class="tester-tab-btn" data-tab="tab-quantlab">Quant Lab</button>
           </div>
           <div class="tester-controls">
-            <button id="btn-export-tearsheet" class="tester-ctrl-btn" title="Exportar Reporte Tear Sheet Autónomo">Exportar Tear Sheet</button>
+            <button id="btn-bt-actions-menu" type="button" class="tester-ctrl-btn qv-popover-trigger" data-popover="bt-actions-popover" aria-expanded="false" title="Snapshot, Enviar a MT5 o Exportar Tear Sheet">Acciones ▾</button>
             <button id="btn-tester-maximize" class="tester-ctrl-btn" title="Maximizar / Restaurar Panel">🗖</button>
             <button id="btn-tester-close" class="tester-ctrl-btn" title="Colapsar Panel">▼</button>
+          </div>
+        </div>
+        <div id="bt-actions-popover" class="qv-popover" role="dialog" aria-label="Acciones del reporte">
+          <div class="qv-popover-section">
+            <div class="qv-popover-title">Acciones del Reporte</div>
+            <div class="qv-popover-actions">
+              <button id="btn-save-snapshot" type="button" class="bt-btn" title="Guardar corrida actual para Comparador A/B">📌 Snapshot <span id="qlab-snap-count" style="color:#5b8cff;">(0)</span></button>
+              <button id="btn-send-to-mt5" type="button" class="bt-btn" style="color:#089981; border-color:rgba(8,153,129,0.45); font-weight:700;" title="Promover estrategia optimizada a MT5 Runner">🚀 Enviar a MT5</button>
+              <button id="btn-export-tearsheet" type="button" class="bt-btn" title="Exportar Reporte Tear Sheet Autónomo">📄 Tear Sheet</button>
+            </div>
           </div>
         </div>
 
@@ -3347,6 +4760,12 @@ if (ta.crossunder(ta.ema(close, 20), ta.sma(close, 50)))
             <div class="equity-chip"><span>Capital Final:</span><span id="chip-cap-final">$10,000.00</span></div>
             <div class="equity-chip"><span>Capital Máximo:</span><span id="chip-cap-max">$10,000.00</span></div>
             <div class="equity-chip"><span>Max Drawdown:</span><span id="chip-dd-max" style="color: #f23645;">0.00%</span></div>
+            <div class="equity-chip"><span>Buy &amp; Hold:</span><span id="chip-bh-return" style="color: #9598a1;">0.00%</span></div>
+            <div class="equity-chip"><span>Alpha vs B&amp;H:</span><span id="chip-alpha">+0.00%</span></div>
+            <div style="margin-left: auto; display: flex; gap: 10px; font-size: 11px; color: #787b86;">
+              <span style="color: #089981;">━ Estrategia</span>
+              <span style="color: #787b86;">┄ Buy &amp; Hold</span>
+            </div>
           </div>
           <div class="equity-charts-split">
             <div id="equity-chart-canvas"></div>
@@ -3375,11 +4794,11 @@ if (ta.crossunder(ta.ema(close, 20), ta.sma(close, 50)))
                 <tr>
                   <th>#</th><th>Activo</th><th>Tipo</th><th>Señal</th><th>Fecha Entrada</th><th>Precio Ent.</th>
                   <th>Fecha Salida</th><th>Precio Sal.</th><th>Motivo</th><th>Comisión</th>
-                  <th>PnL Neto ($)</th><th>Retorno %</th><th>Balance Acum.</th>
+                  <th>PnL Neto ($)</th><th>Retorno %</th><th>Balance Acum.</th><th>Acción</th>
                 </tr>
               </thead>
               <tbody id="blotter-table-body">
-                <tr><td colspan="13" style="text-align:center; padding:24px; color:var(--text-muted);">Cargando operaciones...</td></tr>
+                <tr><td colspan="14" style="text-align:center; padding:24px; color:var(--text-muted);">Cargando operaciones...</td></tr>
               </tbody>
             </table>
           </div>
@@ -3463,6 +4882,13 @@ if (ta.crossunder(ta.ema(close, 20), ta.sma(close, 50)))
                 <label>Target Fase (%):</label>
                 <input type="number" id="mc-input-target" value="10.0" min="1.0" max="50.0" step="0.5">
               </div>
+              <div class="mc-param-item">
+                <label>Modelo:</label>
+                <select id="mc-input-mode" class="bt-select" style="min-width: 112px;">
+                  <option value="percent" selected>Compuesto (%)</option>
+                  <option value="fixed">Monto Fijo ($)</option>
+                </select>
+              </div>
               <button id="btn-run-montecarlo" class="bt-btn primary" style="font-weight: 700;">Ejecutar Simulación</button>
             </div>
           </div>
@@ -3511,6 +4937,103 @@ if (ta.crossunder(ta.ema(close, 20), ta.sma(close, 50)))
             </div>
           </div>
         </div>
+
+        <!-- TAB 6: LABORATORIO CUANTITATIVO AVANZADO (PROPUESTA C) -->
+        <div id="tab-quantlab" class="tester-tab-content">
+          <div class="qlab-subtabs">
+            <button type="button" class="qlab-subtab-btn active" data-qlab-view="qlab-view-grid">Optimizador Grid 2D</button>
+            <button type="button" class="qlab-subtab-btn" data-qlab-view="qlab-view-wfa">Walk-Forward (WFA)</button>
+            <button type="button" class="qlab-subtab-btn" data-qlab-view="qlab-view-compare">Comparador A/B</button>
+          </div>
+
+          <div id="qlab-view-grid" class="qlab-panel active">
+            <div class="qlab-controls">
+              <span>Eje X:</span>
+              <select id="qlab-param-x" class="bt-select"></select>
+              <input type="number" id="qlab-x-min" class="qlab-num" title="Mínimo X" step="any">
+              <span>–</span>
+              <input type="number" id="qlab-x-max" class="qlab-num" title="Máximo X" step="any">
+              <span>Pasos:</span>
+              <input type="number" id="qlab-x-steps" class="qlab-num" value="5" min="2" max="10" style="width:44px;">
+
+              <span style="margin-left:8px;">Eje Y:</span>
+              <select id="qlab-param-y" class="bt-select"></select>
+              <input type="number" id="qlab-y-min" class="qlab-num" title="Mínimo Y" step="any">
+              <span>–</span>
+              <input type="number" id="qlab-y-max" class="qlab-num" title="Máximo Y" step="any">
+              <span>Pasos:</span>
+              <input type="number" id="qlab-y-steps" class="qlab-num" value="5" min="2" max="10" style="width:44px;">
+
+              <span style="margin-left:8px;">Objetivo:</span>
+              <select id="qlab-metric" class="bt-select">
+                <option value="sharpe" selected>Sharpe Ratio</option>
+                <option value="profit_factor">Profit Factor</option>
+                <option value="return_pct">Retorno %</option>
+                <option value="calmar">Calmar Ratio</option>
+              </select>
+              <button type="button" id="btn-run-grid-opt" class="bt-btn primary">Optimizar Grid</button>
+            </div>
+            <div id="qlab-grid-best-banner" class="qlab-best-banner"></div>
+            <div id="qlab-grid-heatmap" style="overflow-x:auto;"></div>
+          </div>
+
+          <div id="qlab-view-wfa" class="qlab-panel">
+            <div class="qlab-controls">
+              <span>Ventanas (Folds):</span>
+              <select id="qlab-wfa-folds" class="bt-select">
+                <option value="3">3 Ventanas</option>
+                <option value="4" selected>4 Ventanas</option>
+                <option value="5">5 Ventanas</option>
+              </select>
+              <span>% Entrenamiento (IS):</span>
+              <select id="qlab-wfa-train-pct" class="bt-select">
+                <option value="65">65% IS / 35% OOS</option>
+                <option value="70" selected>70% IS / 30% OOS</option>
+                <option value="80">80% IS / 20% OOS</option>
+              </select>
+              <button type="button" id="btn-run-wfa" class="bt-btn primary">Ejecutar Walk-Forward</button>
+              <div id="qlab-wfa-summary" style="margin-left:auto; font-size:11px;"></div>
+            </div>
+            <div style="overflow-x:auto;">
+              <table class="qlab-wfa-table">
+                <thead>
+                  <tr>
+                    <th>Fold</th><th>Velas IS / OOS</th><th>Parámetros Ganadores (IS)</th>
+                    <th>Retorno IS %</th><th>PF IS</th><th>Trades OOS</th>
+                    <th>Retorno OOS %</th><th>PF OOS</th><th>MaxDD OOS %</th>
+                  </tr>
+                </thead>
+                <tbody id="qlab-wfa-table-body">
+                  <tr><td colspan="9" style="padding:18px; color:var(--text-muted);">Pulsa 'Ejecutar Walk-Forward' para validar consistencia fuera de muestra en ventanas deslizantes.</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <div id="qlab-view-compare" class="qlab-panel">
+            <div class="qlab-controls">
+              <button type="button" id="btn-qlab-add-snap" class="bt-btn primary">📌 Guardar Corrida Actual</button>
+              <button type="button" id="btn-qlab-clear-snaps" class="bt-btn">Limpiar Snapshots</button>
+              <span style="color:var(--text-muted); font-size:11px;">Compara hasta 4 corridas normalizadas (%) y restaura parámetros en 1 clic.</span>
+            </div>
+            <div class="qlab-compare-canvas-wrap">
+              <canvas id="qlab-compare-canvas" style="width:100%; height:100%; display:block;"></canvas>
+            </div>
+            <div style="overflow-x:auto;">
+              <table class="qlab-wfa-table">
+                <thead>
+                  <tr>
+                    <th>Snapshot / Corrida</th><th>Activo</th><th>Trades</th><th>Retorno %</th>
+                    <th>Profit Factor</th><th>Sharpe</th><th>MaxDD %</th><th>Acciones</th>
+                  </tr>
+                </thead>
+                <tbody id="qlab-compare-table-body">
+                  <tr><td colspan="8" style="padding:14px; color:var(--text-muted);">Sin snapshots guardados todavía.</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
       </div>
     </div>
 
@@ -3518,20 +5041,20 @@ if (ta.crossunder(ta.ema(close, 20), ta.sma(close, 50)))
     <div id="mt5-runner-workspace">
       <!-- BARRA DE CONTROL DEL BOT & AMBIENTE MT5 -->
       <div id="mt5-toolbar">
-        <div style="display: flex; align-items: center; gap: 6px;">
-          <span style="font-weight: 700; color: #fff; font-size: 13px;">Bot:</span>
-          <select id="mt5-bot-select" class="bt-select" style="min-width: 190px;"></select>
-          <button id="btn-mt5-import-bot" class="bt-btn desktop-only" title="Cargar bot MetaTrader 5 (.mq5 / .ex5 / .json)">📂 Cargar Bot (.mq5/.ex5)</button>
-          <input type="file" id="mt5-bot-file-input" accept=".mq5,.ex5,.json,.txt" style="display:none;" />
+        <div class="bt-toolbar-group">
+          <select id="mt5-runner-mode-select" class="bt-select" style="width: 122px; min-width: 112px; border-color: rgba(8,153,129,0.55); font-weight: 700;" title="Elige entre leer tus EAs reales en MT5 Cuenta Demo (PC) o el Sandbox JS local/cloud">
+            <option value="sandbox" selected>🧪 Sandbox</option>
+            <option value="mt5_demo">🏛️ MT5 Demo</option>
+          </select>
+          <span id="mt5-paper-guard-badge" style="font-size:10px; color:#089981; background:rgba(8,153,129,0.14); border:1px solid rgba(8,153,129,0.45); padding:2px 6px; border-radius:4px; font-weight:700; white-space:nowrap;" title="Bloqueo estricto: jamás envía órdenes ni conecta cuentas reales">
+            🔒 SOLO PAPER / DEMO
+          </span>
         </div>
         <div class="toolbar-divider desktop-only"></div>
-        <div style="display: flex; align-items: center; gap: 6px;">
-          <span style="font-size: 12px; color: var(--text-muted);">Símbolo:</span>
-          <select id="mt5-symbol-select" class="bt-select" style="min-width: 100px;"></select>
-        </div>
-        <div style="display: flex; align-items: center; gap: 6px;">
-          <span style="font-size: 12px; color: var(--text-muted);">TF:</span>
-          <select id="mt5-tf-select" class="bt-select">
+        <div class="bt-toolbar-group">
+          <select id="mt5-bot-select" class="bt-select" aria-label="Bot MT5" title="Bot activo en MT5 Runner" style="width: 155px; min-width: 120px; max-width: 175px;"></select>
+          <select id="mt5-symbol-select" class="bt-select" aria-label="Símbolo MT5" title="Símbolo" style="width: 90px; min-width: 78px;"></select>
+          <select id="mt5-tf-select" class="bt-select" aria-label="Temporalidad MT5" title="Temporalidad" style="width: 50px;">
             <option value="1m">1m</option>
             <option value="5m">5m</option>
             <option value="15m">15m</option>
@@ -3543,50 +5066,85 @@ if (ta.crossunder(ta.ema(close, 20), ta.sma(close, 50)))
           </select>
         </div>
         <div class="toolbar-divider desktop-only"></div>
-        <div style="display: flex; align-items: center; gap: 6px;">
-          <span style="font-size: 12px; color: var(--text-muted);">Fondeo:</span>
-          <select id="mt5-tier-select" class="bt-select" style="min-width: 160px;"></select>
-        </div>
-        <div style="display: flex; align-items: center; gap: 4px;">
-          <select id="mt5-risk-mode" class="bt-select" style="min-width: 95px;" title="Modo de dimensionamiento de posición">
-            <option value="PCT">Riesgo (%)</option>
-            <option value="LOTS">Lotes Fijos</option>
-          </select>
-          <input type="number" id="mt5-risk-input" value="1.0" min="0.01" step="0.1" class="bt-select" style="width: 65px;" title="Valor de riesgo (% o lotaje según el modo)" />
-        </div>
-        <div class="toolbar-divider desktop-only"></div>
-        <!-- BOTONES DE TRADING MANUAL RÁPIDO EN EL SANDBOX -->
-        <div style="display: flex; align-items: center; gap: 4px;">
+        <div class="bt-toolbar-group">
+          <button id="btn-mt5-toggle-run" class="bt-btn primary" style="min-width: 94px; justify-content: center;" title="Iniciar o pausar ejecución en vivo del bot">
+            Activar Bot
+          </button>
           <button id="btn-mt5-manual-buy" class="mt5-btn-trade buy" title="Abrir orden virtual manual de COMPRA">Buy</button>
           <button id="btn-mt5-manual-sell" class="mt5-btn-trade sell" title="Abrir orden virtual manual de VENTA">Sell</button>
+          <button id="btn-mt5-panic-close" class="bt-btn" style="background: rgba(242, 54, 69, 0.18); border-color: #f23645; color: #f23645;" title="Cierre de pánico de todas las órdenes de mercado">
+            Pánico
+          </button>
         </div>
-        <div class="toolbar-divider desktop-only"></div>
-        <button id="btn-mt5-toggle-run" class="bt-btn primary" style="min-width: 140px; text-align: center; white-space: nowrap;" title="Iniciar o pausar ejecución en vivo del bot">
-          Iniciar Bot en Vivo
-        </button>
-        <button id="btn-mt5-panic-close" class="bt-btn" style="background: rgba(242, 54, 69, 0.2); border: 1px solid #f23645; color: #f23645; white-space: nowrap;" title="Cierre de pánico de todas las órdenes de mercado">
-          Pánico
-        </button>
-        <button id="btn-mt5-reset-challenge" class="bt-btn" style="white-space: nowrap;" title="Reiniciar cuenta y estadísticas del challenge">
-          Reiniciar
-        </button>
-        <button id="btn-mt5-toggle-247" class="bt-btn" style="min-width: 120px; text-align: center; white-space: nowrap; background: rgba(56, 136, 255, 0.15); border: 1px solid #3888ff; color: #5b8cff;" title="Alternar ejecución 24/7 en Servidor Cloud o Local">
-          24/7 Cloud: OFF
-        </button>
-        <span id="mt5-simulation-badge" title="Las órdenes son virtuales: no se envían a ningún broker. Precios de Yahoo Finance, algunos activos (p. ej. futuros de oro) pueden llegar con retraso." style="font-size:11px; color:#f0b90b; background:rgba(240,185,11,0.12); padding:4px 8px; border-radius:4px; border:1px solid rgba(240,185,11,0.35); font-weight:bold; white-space:nowrap; cursor:help;">
-          SIMULACIÓN · datos Yahoo (pueden tener retraso)
-        </span>
-        <button id="btn-mt5-wakelock" class="bt-btn desktop-only" style="min-width: 130px; text-align: center; white-space: nowrap; background: #1e222d; border: 1px solid #2a2e39; color: #787b86;" title="Evitar suspensión de pantalla (Screen Wake Lock)">
-          Pantalla Activa: OFF
-        </button>
-        <div id="mt5-multiasset-badge" class="desktop-only" style="display:none; font-size:11px; color:#089981; background:rgba(8,153,129,0.12); padding:4px 8px; border-radius:4px; border:1px solid rgba(8,153,129,0.3); font-weight:bold;">
-          🌐 Cesta Multi-Activo
+        <div class="bt-toolbar-right">
+          <button id="btn-mt5-mobile-viewer" class="bt-btn" style="background:rgba(8,153,129,0.16); border-color:rgba(8,153,129,0.45); color:#089981;" title="Ver enlace Wi-Fi / HTTPS para abrir el visor en vivo desde tu smartphone">
+            📱 Móvil
+          </button>
+          <button id="btn-mt5-more-menu" type="button" class="bt-btn qv-popover-trigger" data-popover="mt5-more-popover" aria-expanded="false" title="Configurar Fondeo, Riesgo, Bots y Modo 24/7">
+            ⚙️ Configurar ▾
+          </button>
+          <span id="mt5-badge-status" class="mt5-badge-status status-active" title="Cuenta activa cumpliendo reglas">🟢 ACTIVA</span>
         </div>
-        <div id="mt5-fleet-badge" class="desktop-only" style="font-size:11px; color:#3888ff; background:rgba(56,136,255,0.12); padding:4px 8px; border-radius:4px; border:1px solid rgba(56,136,255,0.3); font-weight:bold;">
-          🤖 Flota: 5 Bots Activos
+      </div>
+
+      <!-- POPOVER DE CONFIGURACIÓN MT5 RUNNER -->
+      <div id="mt5-more-popover" class="qv-popover" role="dialog" aria-label="Configuración avanzada de MT5 Runner" style="min-width: 280px;">
+        <div class="qv-popover-section">
+          <div class="qv-popover-title">Cuenta &amp; Riesgo</div>
+          <div class="qv-popover-row">
+            <label for="mt5-tier-select">Fondeo</label>
+            <select id="mt5-tier-select" class="bt-select"></select>
+          </div>
+          <div class="qv-popover-row">
+            <label for="mt5-risk-mode">Dimensionamiento</label>
+            <div style="display: flex; gap: 6px; width: 100%;">
+              <select id="mt5-risk-mode" class="bt-select" style="flex: 1;" title="Modo de dimensionamiento de posición">
+                <option value="PCT">Riesgo (%)</option>
+                <option value="LOTS">Lotes Fijos</option>
+              </select>
+              <input type="number" id="mt5-risk-input" value="1.0" min="0.01" step="0.1" class="bt-select" style="width: 72px; flex-shrink: 0;" title="Valor de riesgo (% o lotaje según el modo)" />
+            </div>
+          </div>
+          <button id="btn-mt5-reset-challenge" type="button" class="bt-btn" style="border-color: rgba(242,54,69,0.35); color: #ff8a93;" title="Reiniciar cuenta y estadísticas del challenge">
+            Reiniciar Cuenta
+          </button>
         </div>
-        <div style="margin-left: auto;">
-          <span id="mt5-badge-status" class="mt5-badge-status status-active">🟢 ACTIVA (CUMPLIENDO REGLAS)</span>
+
+        <div class="qv-popover-section">
+          <div class="qv-popover-title">Gestión de Bots</div>
+          <div class="qv-popover-actions">
+            <button id="btn-mt5-import-bot" type="button" class="bt-btn" title="Cargar bot MetaTrader 5 (.mq5 / .ex5 / .json)">📂 Cargar Bot (.mq5/.ex5)</button>
+            <button id="btn-mt5-toolbar-add-bot" type="button" class="bt-btn" style="background: rgba(56, 136, 255, 0.15); border-color: #3888ff; color: #5b8cff;" title="Agregar nueva estrategia o bot MT5 a la flota">➕ Agregar Bot</button>
+            <input type="file" id="mt5-bot-file-input" accept=".mq5,.ex5,.json,.txt" style="display:none;" />
+          </div>
+        </div>
+
+        <div class="qv-popover-section">
+          <div class="qv-popover-title">24/7 &amp; Conexión</div>
+          <div class="qv-popover-actions">
+            <button id="btn-mt5-toggle-247" type="button" class="bt-btn" style="background: rgba(56, 136, 255, 0.15); border-color: #3888ff; color: #5b8cff;" title="Alternar ejecución 24/7 en Servidor Cloud o Local">
+              24/7 Cloud: OFF
+            </button>
+            <button id="btn-open-mt5-bridge-config" type="button" class="bt-btn" style="background:#1e222d; color:#d1d4dc;" title="Configurar conexión con MT5 en VPS o Local">
+              ⚙️ Puente MT5
+            </button>
+            <button id="btn-mt5-wakelock" type="button" class="bt-btn" style="background: #1e222d; color: #9598a1;" title="Evitar suspensión de pantalla (Screen Wake Lock)">
+              Pantalla Activa: OFF
+            </button>
+          </div>
+          <div style="display: flex; flex-direction: column; gap: 5px; margin-top: 2px;">
+            <span id="mt5-simulation-badge" title="Haz clic para configurar la IP de tu VPS o MT5 local" style="font-size:10.5px; color:#f0b90b; background:rgba(240,185,11,0.12); padding:4px 8px; border-radius:4px; border:1px solid rgba(240,185,11,0.35); font-weight:600; cursor:pointer; text-align:left;">
+              SIMULACIÓN · datos Yahoo (pueden tener retraso)
+            </span>
+            <div style="display: flex; gap: 6px; flex-wrap: wrap;">
+              <div id="mt5-fleet-badge" style="flex: 1; font-size:10.5px; color:#3888ff; background:rgba(56,136,255,0.12); padding:3px 7px; border-radius:4px; border:1px solid rgba(56,136,255,0.3); font-weight:600;">
+                🤖 Flota: 5 Bots Activos
+              </div>
+              <div id="mt5-multiasset-badge" style="display:none; font-size:10.5px; color:#089981; background:rgba(8,153,129,0.12); padding:3px 7px; border-radius:4px; border:1px solid rgba(8,153,129,0.3); font-weight:600;">
+                🌐 Cesta Multi-Activo
+              </div>
+            </div>
+          </div>
         </div>
       </div>
 
@@ -3601,18 +5159,18 @@ if (ta.crossunder(ta.ema(close, 20), ta.sma(close, 50)))
           <span id="mt5-val-equity" class="mt5-stat-val">$100,000.00</span>
         </div>
         <div class="mt5-stat-card">
-          <span class="mt5-stat-lbl">Margen Libre</span>
+          <span class="mt5-stat-lbl">Margen</span>
           <span id="mt5-val-free-margin" class="mt5-stat-val">$100,000.00</span>
         </div>
         <div class="mt5-stat-card">
-          <span class="mt5-stat-lbl">PnL Flotante</span>
+          <span class="mt5-stat-lbl">PnL</span>
           <span id="mt5-val-floating-pnl" class="mt5-stat-val">$0.00</span>
         </div>
-        <div class="toolbar-divider" style="height: 30px;"></div>
+        <div class="toolbar-divider desktop-only" style="height: 26px;"></div>
         <!-- MEDIDOR: PÉRDIDA DIARIA (MAX 5%) -->
         <div class="mt5-gauge-container">
           <div class="mt5-gauge-header">
-            <span class="mt5-gauge-title">Pérdida Diaria (Max 5%)</span>
+            <span class="mt5-gauge-title">Diaria (5%)</span>
             <span id="mt5-gauge-daily-lbl" class="mt5-gauge-lbl">-$0 / -$5,000 (0.0% / 5%)</span>
           </div>
           <div class="mt5-gauge-bar">
@@ -3622,7 +5180,7 @@ if (ta.crossunder(ta.ema(close, 20), ta.sma(close, 50)))
         <!-- MEDIDOR: DRAWDOWN MÁXIMO TOTAL (MAX 10%) -->
         <div class="mt5-gauge-container">
           <div class="mt5-gauge-header">
-            <span class="mt5-gauge-title">Max Drawdown (Max 10%)</span>
+            <span class="mt5-gauge-title">Max DD (10%)</span>
             <span id="mt5-gauge-total-lbl" class="mt5-gauge-lbl">-$0 / -$10,000 (0.0% / 10%)</span>
           </div>
           <div class="mt5-gauge-bar">
@@ -3632,7 +5190,7 @@ if (ta.crossunder(ta.ema(close, 20), ta.sma(close, 50)))
         <!-- MEDIDOR: PROFIT TARGET (8% FASE 1) -->
         <div class="mt5-gauge-container">
           <div class="mt5-gauge-header">
-            <span class="mt5-gauge-title">Objetivo Ganancia (8%)</span>
+            <span class="mt5-gauge-title">Meta (8%)</span>
             <span id="mt5-gauge-target-lbl" class="mt5-gauge-lbl">+$0 / +$8,000 (0.0% / 8%)</span>
           </div>
           <div class="mt5-gauge-bar">
@@ -3641,26 +5199,24 @@ if (ta.crossunder(ta.ema(close, 20), ta.sma(close, 50)))
         </div>
       </div>
 
-      <!-- ÁREA DE GRÁFICO DEDICADO DE MT5 CON LÍNEAS VISUALES DE ÓRDENES -->
+      <!-- GRÁFICO EN VIVO DEL MT5 PAPER RUNNER -->
       <div id="mt5-chart-area">
-        <div id="mt5-chart-legend" class="mt5-chart-legend">Cargando gráfico virtual MT5...</div>
+        <div id="mt5-chart-legend" class="mt5-chart-legend">Cargando gráfico MT5 Paper Runner...</div>
         <div id="mt5-chart-container" style="width: 100%; height: 100%;"></div>
       </div>
+      <div id="mt5-splitter" class="mt5-splitter" title="Arrastra para redimensionar panel"></div>
 
-      <!-- RESIZABLE SPLITTER -->
-      <div id="mt5-splitter" class="mt5-splitter"></div>
-
-      <!-- TERMINAL DE METATRADER 5 INFERIOR (BLOTTER, HISTORIAL, JOURNAL, INPUTS) -->
+      <!-- TERMINAL DE METATRADER 5 (BLOTTER, HISTORIAL, FLOTA, STATS, PARAMS) -->
       <div id="mt5-terminal-panel" class="mt5-terminal-panel">
         <div class="mt5-terminal-header">
-          <button class="mt5-tab-btn active" data-tab="mt5-tab-positions">Operaciones Abiertas</button>
-          <button class="mt5-tab-btn" data-tab="mt5-tab-history">Historial de Cuenta</button>
-          <button class="mt5-tab-btn" data-tab="mt5-tab-fleet">Flota Multi-Bot</button>
-          <button class="mt5-tab-btn" data-tab="mt5-tab-equity">Curva de Capital (Balance/Equity)</button>
-          <button class="mt5-tab-btn" data-tab="mt5-tab-stats">Estadísticas Rendimiento</button>
-          <button class="mt5-tab-btn" data-tab="mt5-tab-journal">Journal & Logs MT5</button>
-          <button class="mt5-tab-btn" data-tab="mt5-tab-params">Parámetros del Bot</button>
-          <button class="mt5-tab-btn" data-tab="mt5-tab-matrix">Matriz Multi-Activo</button>
+          <button class="mt5-tab-btn active" data-tab="mt5-tab-positions">Posiciones</button>
+          <button class="mt5-tab-btn" data-tab="mt5-tab-history">Historial</button>
+          <button class="mt5-tab-btn" data-tab="mt5-tab-fleet">Flota</button>
+          <button class="mt5-tab-btn" data-tab="mt5-tab-equity">Curva</button>
+          <button class="mt5-tab-btn" data-tab="mt5-tab-stats">Estadísticas</button>
+          <button class="mt5-tab-btn" data-tab="mt5-tab-journal">Journal</button>
+          <button class="mt5-tab-btn" data-tab="mt5-tab-params">Parámetros</button>
+          <button class="mt5-tab-btn" data-tab="mt5-tab-matrix">Matriz</button>
         </div>
 
         <!-- TAB 1: POSICIONES ABIERTAS -->
@@ -3803,6 +5359,7 @@ if (ta.crossunder(ta.ema(close, 20), ta.sma(close, 50)))
                   <th>Bot / Estrategia</th>
                   <th>Magic #</th>
                   <th>Activo(s) Asignado(s)</th>
+                  <th>Capital Asignado ($)</th>
                   <th>Gestión de Riesgo</th>
                   <th>Órdenes Activas</th>
                   <th>PnL Flotante</th>
@@ -3811,7 +5368,7 @@ if (ta.crossunder(ta.ema(close, 20), ta.sma(close, 50)))
                 </tr>
               </thead>
               <tbody id="mt5-fleet-body">
-                <tr><td colspan="9" style="text-align:center; padding:24px; color:#787b86;">Cargando flota de bots...</td></tr>
+                <tr><td colspan="10" style="text-align:center; padding:24px; color:#787b86;">Cargando flota de bots...</td></tr>
               </tbody>
             </table>
           </div>
@@ -3840,11 +5397,13 @@ if (ta.crossunder(ta.ema(close, 20), ta.sma(close, 50)))
           <div id="bt-import-status" style="display: none; padding: 8px 12px; border-radius: 6px; font-size: 12px;"></div>
 
           <!-- BOTÓN CARGAR DESDE FLOTA MT5 -->
-          <div style="display: flex; justify-content: space-between; align-items: center; background: #131722; padding: 8px 12px; border-radius: 6px; border: 1px solid #2a2e39;">
-            <span style="font-size: 11px; color: var(--text-muted);">¿Quieres usar un bot de tu flota activa MT5?</span>
-            <button id="btn-bt-import-from-fleet" type="button" class="bt-btn" style="background: #1e222d; color: #5b8cff; border: 1px solid #2a2e39; font-size: 11px;">
-              Importar desde Flota MT5
-            </button>
+          <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; background: #131722; padding: 8px 12px; border-radius: 6px; border: 1px solid #2a2e39;">
+            <span style="font-size: 11px; color: var(--text-muted);">¿Quieres usar un bot existente de tu Flota?</span>
+            <div style="display:flex; gap:6px; flex-wrap:wrap;">
+              <button id="btn-bt-import-from-fleet" type="button" class="bt-btn" style="background: #1e222d; color: #5b8cff; border: 1px solid #2a2e39; font-size: 11px;">
+                Importar desde Flota MT5
+              </button>
+            </div>
           </div>
 
           <!-- FORMULARIO DE EDICIÓN PREVIA -->
@@ -4075,6 +5634,123 @@ if (ta.crossunder(ta.ema(close, 20), ta.sma(close, 50)))
       </div>
     </div>
 
+    <!-- MODAL VISOR SMARTPHONE 24/7 (CONEXIÓN PC -> CELULAR) -->
+    <div id="modal-mt5-mobile-viewer" class="modal-overlay">
+      <div class="modal-content" style="width: 540px; max-width: 95vw;">
+        <div class="modal-header">
+          <h3>📱 Visor en Vivo para Smartphone (Solo Paper / Demo)</h3>
+          <button id="btn-close-mt5-mobile-modal" class="close-btn">&times;</button>
+        </div>
+        <div style="padding: 14px 18px; display: flex; flex-direction: column; gap: 12px;">
+          <div style="font-size: 12px; color: #d1d4dc; line-height: 1.5; background: rgba(8,153,129,0.1); border: 1px solid rgba(8,153,129,0.35); border-radius: 6px; padding: 10px 12px;">
+            Los bots operan en tu <strong>PC Windows</strong> (MT5 Demo o Sandbox) y tu celular actúa como <strong>visor y control remoto</strong> sin gastar batería ni suspenderse al bloquear la pantalla.
+          </div>
+          <div style="display: flex; flex-direction: column; gap: 6px;">
+            <label style="font-size: 11px; color: var(--text-muted); font-weight: 600;">Servidor Local QuantVisor en PC (usado por Desktop / Tauri):</label>
+            <div style="display: flex; gap: 6px;">
+              <input type="text" id="input-mt5-mobile-server-url" value="http://127.0.0.1:3000" style="flex: 1; background: #131722; border: 1px solid #2a2e39; color: #fff; padding: 6px 10px; border-radius: 4px; font-size: 12px;" />
+              <button id="btn-save-mt5-mobile-url" type="button" class="bt-btn primary" style="font-size: 11px;">Guardar URL</button>
+              <button id="btn-refresh-mobile-info" type="button" class="bt-btn secondary" style="font-size: 11px;">Actualizar</button>
+            </div>
+          </div>
+          <div id="mt5-mobile-access-status" style="font-size: 11px; color: var(--text-muted); background: #131722; border: 1px solid #2a2e39; border-radius: 6px; padding: 8px 10px;">
+            Consultando estado de enlace móvil...
+          </div>
+          <div id="mt5-mobile-qr-box" style="display: flex; flex-direction: column; gap: 8px;">
+            <div id="mt5-mobile-qr-canvas" style="display:none; align-items:center; justify-content:center; flex-direction:column; gap:8px; background:#131722; border:1px solid #2a2e39; border-radius:8px; padding:12px;"></div>
+            <div id="mt5-mobile-urls-list" style="display: flex; flex-direction: column; gap: 6px;"></div>
+          </div>
+        </div>
+        <div class="modal-footer" style="padding: 10px 18px; border-top: 1px solid #2a2e39; display: flex; justify-content: space-between; align-items: center;">
+          <button id="btn-copy-mobile-url" type="button" class="bt-btn" style="background: rgba(41,98,255,0.18); border: 1px solid #2962ff; color: #5b8cff; font-size: 11px;">📋 Copiar Enlace Principal</button>
+          <button id="btn-close-mt5-mobile-footer" type="button" class="editor-btn secondary">Cerrar</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- MODAL GRÁFICO EN VIVO DE OPERACIONES DEL BOT (DOBLE CLIC) -->
+    <div id="mt5-bot-live-chart-modal" class="modal-overlay" style="display: none; z-index: 1000;">
+      <div class="modal-content" style="width: 1050px; max-width: 96vw; height: 85vh; max-height: 92vh; display: flex; flex-direction: column; background: #131722; border: 1px solid #2a2e39; border-radius: 8px; box-shadow: 0 16px 48px rgba(0,0,0,0.85); overflow: hidden;">
+        <!-- CABECERA DE LA VENTANA -->
+        <div class="modal-header" style="background: #171b26; border-bottom: 1px solid #2a2e39; padding: 10px 16px; display: flex; justify-content: space-between; align-items: center;">
+          <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
+            <div style="font-size: 14px; font-weight: bold; color: #fff; display: flex; align-items: center; gap: 6px;">
+              <span>📈</span>
+              <span id="mt5-modal-bot-title">Gráfico en Vivo: Bot</span>
+            </div>
+            <span id="mt5-modal-bot-status" class="mt5-tag buy" style="font-size: 10px;">RUNNING</span>
+            <span id="mt5-modal-bot-magic" style="font-family: monospace; font-size: 11px; color: #5b8cff; background: rgba(91,140,255,0.12); padding: 2px 6px; border-radius: 4px;">Magic #920000</span>
+            <span id="mt5-modal-bot-capital" style="font-size: 11px; color: #e0e3eb; background: #1e222d; padding: 2px 8px; border-radius: 4px; border: 1px solid #2a2e39;">Capital: $25,000.00</span>
+            <span id="mt5-modal-bot-pnl" style="font-size: 11px; font-weight: bold; padding: 2px 6px; border-radius: 4px;">PnL: $0.00</span>
+          </div>
+          <div style="display: flex; align-items: center; gap: 8px;">
+            <div style="display: flex; align-items: center; gap: 6px;">
+              <span style="font-size: 11px; color: var(--text-muted);">Símbolo Cesta:</span>
+              <select id="mt5-modal-symbol-select" class="bt-select" style="font-size: 11px; padding: 3px 8px; background: #1e222d; color: #fff; border: 1px solid #2a2e39; border-radius: 4px;"></select>
+            </div>
+            <button id="btn-mt5-modal-fit" class="bt-btn secondary" style="font-size: 10px; padding: 4px 8px;" title="Ajustar escala del gráfico">Ajustar</button>
+            <button id="btn-close-mt5-bot-chart-modal" class="close-btn" style="color: #787b86; font-size: 22px; cursor: pointer; background: none; border: none; line-height: 1;">&times;</button>
+          </div>
+        </div>
+
+        <!-- ÁREA DEL GRÁFICO EN VIVO -->
+        <div style="flex: 1; position: relative; width: 100%; min-height: 280px; background: #131722;">
+          <div id="mt5-modal-chart-legend" style="position: absolute; top: 8px; left: 12px; z-index: 10; font-size: 11px; color: #d1d4dc; background: rgba(19, 23, 34, 0.85); padding: 4px 8px; border-radius: 4px; border: 1px solid rgba(42, 46, 57, 0.6); pointer-events: none;">
+            Cargando gráfico en vivo...
+          </div>
+          <div id="mt5-modal-chart-container" style="width: 100%; height: 100%;"></div>
+        </div>
+
+        <!-- PANEL INFERIOR RESUMEN DE OPERACIONES DEL BOT -->
+        <div style="background: #171b26; border-top: 1px solid #2a2e39; max-height: 160px; overflow-y: auto; padding: 8px 12px;">
+          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
+            <div style="font-size: 11px; font-weight: bold; color: #d1d4dc;">
+              ⚡ Órdenes de esta Estrategia (<span id="mt5-modal-bot-orders-count">0</span> abiertas / <span id="mt5-modal-bot-history-count">0</span> ejecutadas)
+            </div>
+            <div style="font-size: 10px; color: var(--text-muted);">
+              Líneas en gráfico: <span style="color:#2962ff;">━ Entrada</span> | <span style="color:#f23645;">-- Stop Loss</span> | <span style="color:#089981;">-- Take Profit</span>
+            </div>
+          </div>
+          <table class="mt5-table" style="font-size: 10px;">
+            <thead>
+              <tr>
+                <th>Ticket</th>
+                <th>Estado</th>
+                <th>Tipo</th>
+                <th>Símbolo</th>
+                <th>Lotes</th>
+                <th>Entrada</th>
+                <th>SL</th>
+                <th>TP</th>
+                <th>Actual / Salida</th>
+                <th>PnL Neto</th>
+              </tr>
+            </thead>
+            <tbody id="mt5-modal-bot-trades-body">
+              <tr><td colspan="10" style="text-align:center; padding:10px; color:#787b86;">No hay operaciones registradas para este bot.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- PALETA DE COMANDOS (CTRL+K) & NOTIFICACIONES PRO -->
+    <div id="command-palette-modal" role="dialog" aria-modal="true" aria-label="Paleta de comandos rápida">
+      <div class="cmd-pal-card">
+        <div class="cmd-pal-input-row">
+          <span style="color:#787b86; font-size:14px;">⌘</span>
+          <input id="command-palette-input" type="text" placeholder="Buscar símbolo, temporalidad (1h), indicador (RSI), capa (Sesiones / PDH) o acción (PNG)..." autocomplete="off">
+          <span class="cmd-pal-esc-hint">ESC</span>
+        </div>
+        <div id="command-palette-list"></div>
+        <div class="cmd-pal-footer">
+          <span>↑↓ Navegar · Enter Ejecutar · 1-7 TF · M Imán · R Regla · Alt+H Línea · Alt+A Alerta</span>
+          <span>Ctrl+K / /</span>
+        </div>
+      </div>
+    </div>
+    <div id="chart-pro-toast" role="status" aria-live="polite"></div>
+
     <!-- STATUS BAR INFERIOR -->
     <div id="bottom-toolbar">
       <div style="display: flex; align-items: center; gap: 4px;">
@@ -4084,12 +5760,12 @@ if (ta.crossunder(ta.ema(close, 20), ta.sma(close, 50)))
         <button class="bottom-btn">3M</button>
         <button class="bottom-btn">YTD</button>
         <button class="bottom-btn">Todos</button>
-        <div class="toolbar-divider" style="height: 14px; margin: 0 4px;"></div>
-        <button id="btn-bottom-tab-tester" class="bottom-btn bottom-tab-btn" title="Abrir/Cerrar Entorno de Backtesting">Probador de estrategias</button>
+        <div class="toolbar-divider" style="height: 14px; margin: 0 4px; display: none;"></div>
+        <button id="btn-bottom-tab-tester" class="bottom-btn bottom-tab-btn" style="display: none;" title="Abrir/Cerrar Entorno de Backtesting">Probador de estrategias</button>
       </div>
       <div style="display: flex; align-items: center; gap: 10px;">
         <button id="btn-bottom-toggle-markers" class="bottom-btn" title="Mostrar/Ocultar Marcadores de Operaciones">Marcadores: ON</button>
-        <div id="clock-display">00:00:00 UTC</div>
+        <div id="clock-display" style="display: none;">00:00:00 UTC</div>
       </div>
     </div>
 
@@ -4102,6 +5778,10 @@ if (ta.crossunder(ta.ema(close, 20), ta.sma(close, 50)))
       <button class="mob-nav-btn" id="mob-btn-backtest" title="Entorno de Backtesting">
         <span class="mob-nav-icon">🧪</span>
         <span class="mob-nav-lbl">Tester</span>
+      </button>
+      <button class="mob-nav-btn" id="mob-btn-mt5" title="MT5 Paper Runner 24/7">
+        <span class="mob-nav-icon">🤖</span>
+        <span class="mob-nav-lbl">MT5</span>
       </button>
       <button class="mob-nav-btn" id="mob-btn-watchlist" title="Lista de Seguimiento">
         <span class="mob-nav-icon">📋</span>
@@ -4142,16 +5822,34 @@ if (ta.crossunder(ta.ema(close, 20), ta.sma(close, 50)))
         <button class="mobile-sheet-btn" id="sheet-btn-fit">Ajustar Gráfico a Pantalla</button>
     </div>
 
+    <!-- BANNER FLOTANTE DE INSTALACIÓN PWA (ANDROID CHROME) -->
+    <div id="pwa-install-banner" role="region" aria-label="Instalar aplicación QuantVisor">
+      <div class="pwa-banner-info">
+        <img src="/assets/icon-192.png" alt="QuantVisor" width="28" height="28" style="border-radius: 6px; flex-shrink: 0;" />
+        <div style="min-width: 0;">
+          <div style="font-weight: 700; font-size: 12px; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">QuantVisor App</div>
+          <div style="font-size: 10.5px; color: #9598a1;">Instalar QuantVisor en tu celular</div>
+        </div>
+      </div>
+      <div class="pwa-banner-actions">
+        <button id="btn-pwa-banner-install" type="button" class="bt-btn primary" style="height: 28px; padding: 4px 10px; font-size: 11px;">📲 Instalar App</button>
+        <button id="btn-pwa-banner-dismiss" type="button" aria-label="Cerrar aviso de instalación" style="background: transparent; border: none; color: #787b86; font-size: 16px; cursor: pointer; padding: 2px 4px; line-height: 1;">&times;</button>
+      </div>
+    </div>
+
     <script src="./lightweight-charts.standalone.production.js"></script>
     <script src="./indicators.js"></script>
     <script src="./drawing_canvas.js"></script>
     <script src="./pine_editor.js"></script>
+    <script src="./backtest_analytics.js"></script>
+    <script src="./backtest_quant_lab.js"></script>
     <script src="./strategy_tester.js"></script>
     <script src="./mt5_emulator.js"></script>
     <script src="./main.js"></script>
+    <script src="./chart_pro_features.js"></script>
     <script>
       // 1. Control de Service Worker: Exclusivo para PWA Móvil / Web, NUNCA en Tauri Desktop
-      const isTauriApp = !!(window.__TAURI_INTERNALS__ || window.__TAURI__ || window.location.hostname === 'tauri.localhost' || window.location.protocol === 'tauri:');
+      const isTauriApp = !!(window.__TAURI_INTERNALS__ || (window.__TAURI__ && !window.__TAURI__.__isWebPolyfill) || window.location.hostname === 'tauri.localhost' || window.location.protocol === 'tauri:');
       
       if (isTauriApp) {
         // En escritorio Tauri: Desregistrar cualquier Service Worker residual y purgar CacheStorage
@@ -4185,29 +5883,158 @@ if (ta.crossunder(ta.ema(close, 20), ta.sma(close, 50)))
         });
       }
 
-      // 2. Control de Instalación PWA (beforeinstallprompt)
+      // 2. Control de Instalación PWA (beforeinstallprompt) y atajos Android (?tab=...)
       let deferredInstallPrompt = null;
-      window.addEventListener('beforeinstallprompt', (e) => {
-        e.preventDefault();
-        deferredInstallPrompt = e;
-        const btn = document.getElementById('sheet-btn-install');
-        if (btn) btn.style.display = 'flex';
-      });
-
+      const isStandalonePwa = Boolean(
+        (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) ||
+        window.navigator.standalone
+      );
+      const pwaBannerEl = document.getElementById('pwa-install-banner');
+      const btnPwaBannerInstall = document.getElementById('btn-pwa-banner-install');
+      const btnPwaBannerDismiss = document.getElementById('btn-pwa-banner-dismiss');
       const btnInstall = document.getElementById('sheet-btn-install');
-      if (btnInstall) {
-        btnInstall.addEventListener('click', async () => {
-          if (deferredInstallPrompt) {
-            deferredInstallPrompt.prompt();
-            const { outcome } = await deferredInstallPrompt.userChoice;
-            console.log('[PWA] Elección de instalación:', outcome);
-            deferredInstallPrompt = null;
-            btnInstall.style.display = 'none';
-          } else {
-            alert("💡 Para instalar en tu celular:\n\n• En Android: Toca el menú de 3 puntos (⋮) en Chrome y pulsa 'Instalar aplicación' o 'Agregar a la pantalla principal'.\n\n• En iPhone (Safari): Toca el botón Compartir (⎋) y selecciona 'Agregar a inicio'.");
+
+      async function triggerPwaInstall() {
+        if (deferredInstallPrompt) {
+          deferredInstallPrompt.prompt();
+          const { outcome } = await deferredInstallPrompt.userChoice;
+          console.log('[PWA] Elección de instalación:', outcome);
+          deferredInstallPrompt = null;
+          if (outcome === 'accepted') {
+            if (pwaBannerEl) pwaBannerEl.classList.remove('visible');
+            if (btnInstall) btnInstall.style.display = 'none';
+          }
+        } else {
+          alert("💡 Para instalar QuantVisor como App en tu celular:\n\n• En Android (Chrome): Abre el enlace HTTPS (instalar_app_celular.bat) y pulsa 'Instalar aplicación' en el menú (⋮) de Chrome.\n\n• En iPhone (Safari): Toca el botón Compartir (⎋) y selecciona 'Agregar a inicio'.");
+        }
+      }
+
+      if (!isTauriApp && !isStandalonePwa) {
+        window.addEventListener('beforeinstallprompt', (e) => {
+          e.preventDefault();
+          deferredInstallPrompt = e;
+          if (btnInstall) btnInstall.style.display = 'flex';
+          let dismissed = false;
+          try { dismissed = sessionStorage.getItem('qv_pwa_banner_dismissed') === '1'; } catch (err) {}
+          if (pwaBannerEl && !dismissed) {
+            pwaBannerEl.classList.add('visible');
           }
         });
       }
+
+      if (btnPwaBannerInstall) {
+        btnPwaBannerInstall.addEventListener('click', triggerPwaInstall);
+      }
+      if (btnPwaBannerDismiss && pwaBannerEl) {
+        btnPwaBannerDismiss.addEventListener('click', () => {
+          pwaBannerEl.classList.remove('visible');
+          try { sessionStorage.setItem('qv_pwa_banner_dismissed', '1'); } catch (err) {}
+        });
+      }
+      if (btnInstall) {
+        btnInstall.addEventListener('click', triggerPwaInstall);
+      }
+
+      window.addEventListener('appinstalled', () => {
+        deferredInstallPrompt = null;
+        if (pwaBannerEl) pwaBannerEl.classList.remove('visible');
+        if (btnInstall) btnInstall.style.display = 'none';
+      });
+
+      window.addEventListener('load', () => {
+        try {
+          const tabParam = new URLSearchParams(window.location.search).get('tab');
+          if ((tabParam === 'trading' || tabParam === 'backtest' || tabParam === 'mt5') && typeof window.cambiarModoApp === 'function') {
+            window.cambiarModoApp(tabParam);
+          }
+        } catch (err) {}
+      });
+
+      // 3. Controlador reutilizable de Popovers para Backtesting & MT5 Runner
+      (function initQuantVisorPopovers() {
+        const CLOSE_ON_ACTION_IDS = new Set([
+          'btn-save-snapshot',
+          'btn-send-to-mt5',
+          'btn-export-tearsheet',
+          'btn-mt5-reset-challenge',
+          'btn-mt5-import-bot',
+          'btn-mt5-toolbar-add-bot',
+          'btn-open-mt5-bridge-config'
+        ]);
+
+        function closeAllPopovers(exceptId = null) {
+          document.querySelectorAll('.qv-popover.open').forEach((pop) => {
+            if (exceptId && pop.id === exceptId) return;
+            pop.classList.remove('open');
+          });
+          document.querySelectorAll('.qv-popover-trigger[aria-expanded="true"]').forEach((trg) => {
+            const targetId = trg.getAttribute('data-popover');
+            if (exceptId && targetId === exceptId) return;
+            trg.setAttribute('aria-expanded', 'false');
+          });
+        }
+
+        function positionPopover(pop, trigger) {
+          const rect = trigger.getBoundingClientRect();
+          const vw = window.innerWidth || document.documentElement.clientWidth || 1280;
+          const vh = window.innerHeight || document.documentElement.clientHeight || 800;
+          const popRect = pop.getBoundingClientRect();
+          const pw = popRect.width || 260;
+          const ph = popRect.height || 200;
+
+          let left = rect.right - pw;
+          if (left + pw > vw - 8) left = vw - pw - 8;
+          if (left < 8) left = 8;
+
+          let top = rect.bottom + 6;
+          if (top + ph > vh - 10 && rect.top - ph - 6 >= 8) {
+            top = rect.top - ph - 6;
+          } else if (top + ph > vh - 8) {
+            top = Math.max(8, vh - ph - 8);
+          }
+
+          pop.style.left = Math.round(left) + 'px';
+          pop.style.top = Math.round(top) + 'px';
+        }
+
+        document.addEventListener('click', (e) => {
+          const trigger = e.target && e.target.closest ? e.target.closest('.qv-popover-trigger') : null;
+          if (trigger) {
+            e.preventDefault();
+            e.stopPropagation();
+            const targetId = trigger.getAttribute('data-popover');
+            const pop = targetId ? document.getElementById(targetId) : null;
+            if (!pop) return;
+            const willOpen = !pop.classList.contains('open');
+            closeAllPopovers(willOpen ? targetId : null);
+            if (willOpen) {
+              pop.classList.add('open');
+              trigger.setAttribute('aria-expanded', 'true');
+              positionPopover(pop, trigger);
+            } else {
+              pop.classList.remove('open');
+              trigger.setAttribute('aria-expanded', 'false');
+            }
+            return;
+          }
+
+          const inPopover = e.target && e.target.closest ? e.target.closest('.qv-popover') : null;
+          if (inPopover) {
+            const actionBtn = e.target.closest ? e.target.closest('button') : null;
+            if (actionBtn && CLOSE_ON_ACTION_IDS.has(actionBtn.id)) {
+              setTimeout(() => closeAllPopovers(), 0);
+            }
+            return;
+          }
+
+          closeAllPopovers();
+        });
+
+        document.addEventListener('keydown', (e) => {
+          if (e.key === 'Escape') closeAllPopovers();
+        });
+        window.addEventListener('resize', () => closeAllPopovers());
+      })();
     </script>
   </body>
 </html>

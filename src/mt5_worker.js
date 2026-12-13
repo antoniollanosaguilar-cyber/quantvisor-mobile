@@ -9,7 +9,7 @@ let intervalMs = 2500;
 self.onmessage = function (e) {
     const data = e.data || {};
     if (data.type === 'START') {
-        if (data.intervalMs) intervalMs = data.intervalMs;
+        intervalMs = Math.max(250, Number(data.intervalMs) || 2500);
         if (timerId) clearInterval(timerId);
         timerId = setInterval(() => {
             self.postMessage({ type: 'TICK_HEARTBEAT', time: Math.floor(Date.now() / 1000) });
@@ -22,7 +22,7 @@ self.onmessage = function (e) {
         }
         self.postMessage({ type: 'WORKER_STOPPED' });
     } else if (data.type === 'SET_INTERVAL') {
-        intervalMs = data.intervalMs || 2500;
+        intervalMs = Math.max(250, Number(data.intervalMs) || 2500);
         if (timerId) {
             clearInterval(timerId);
             timerId = setInterval(() => {

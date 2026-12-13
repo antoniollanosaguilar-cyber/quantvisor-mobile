@@ -1,11 +1,14 @@
 {
   "name": "quantvisor-mobile",
-  "version": "1.0.0",
+  "version": "2.2.0",
   "description": "QuantVisor TradingView Pro Mobile - Cloud Engine",
   "type": "module",
   "main": "server.js",
   "scripts": {
     "start": "node server.js"
+  },
+  "dependencies": {
+    "qrcode": "^1.5.4"
   },
   "keywords": [
     "tradingview",

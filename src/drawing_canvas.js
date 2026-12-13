@@ -251,7 +251,43 @@ window.DrawingEngine = class DrawingEngine {
     }
 
     exportDrawings() {
-        return JSON.parse(JSON.stringify(this.drawings));
+        const clean = this.drawings.map(d => {
+            const copy = { ...d };
+            delete copy._avwapCache;
+            return copy;
+        });
+        return JSON.parse(JSON.stringify(clean));
+    }
+
+    getCachedAnchoredVWAP(item) {
+        if (!item || !item.p1 || !this.candles || this.candles.length === 0 || !window.IndicatorsEngine) {
+            return [];
+        }
+        const anchorTime = item.p1.time;
+        const mult1 = item.mult1 || 1.0;
+        const mult2 = item.mult2 || 2.0;
+        const candlesLen = this.candles.length;
+        const lastCandleClose = this.candles[candlesLen - 1]?.close;
+
+        if (item._avwapCache &&
+            item._avwapCache.anchorTime === anchorTime &&
+            item._avwapCache.mult1 === mult1 &&
+            item._avwapCache.mult2 === mult2 &&
+            item._avwapCache.candlesLen === candlesLen &&
+            item._avwapCache.lastCandleClose === lastCandleClose) {
+            return item._avwapCache.data;
+        }
+
+        const data = window.IndicatorsEngine.calcularAnchoredVWAP(this.candles, anchorTime, [mult1, mult2]) || [];
+        item._avwapCache = {
+            anchorTime,
+            mult1,
+            mult2,
+            candlesLen,
+            lastCandleClose,
+            data
+        };
+        return data;
     }
 
     importDrawings(drawingsArray) {
@@ -1169,7 +1205,7 @@ window.DrawingEngine = class DrawingEngine {
                             } else if (this.candles && this.candles.length > 0 && window.IndicatorsEngine) {
                                 const mPt = this.pixelToMarket(mouseX, mouseY);
                                 if (mPt && mPt.time >= item.p1.time) {
-                                    const avData = window.IndicatorsEngine.calcularAnchoredVWAP(this.candles, item.p1.time, [item.mult1 || 1.0, item.mult2 || 2.0]);
+                                    const avData = this.getCachedAnchoredVWAP(item);
                                     const nearCandle = avData.find(c => Math.abs(c.time - mPt.time) < 1800);
                                     if (nearCandle && this.mainSeries) {
                                         const pixY = this.mainSeries.priceToCoordinate(nearCandle.value);
@@ -1333,6 +1369,15 @@ window.DrawingEngine = class DrawingEngine {
         left = Math.max(10, Math.min(left, maxLeft));
         top = Math.max(10, Math.min(top, maxTop));
 
+        const barKey = `${item.id}_${!!item.locked}`;
+        if (this._renderedFloatingBarKey === barKey && this.floatingActionBar.children.length > 0) {
+            this.floatingActionBar.style.left = `${left}px`;
+            this.floatingActionBar.style.top = `${top}px`;
+            this.floatingActionBar.style.display = 'flex';
+            return;
+        }
+
+        this._renderedFloatingBarKey = barKey;
         this.floatingActionBar.style.left = `${left}px`;
         this.floatingActionBar.style.top = `${top}px`;
 
@@ -1413,6 +1458,7 @@ window.DrawingEngine = class DrawingEngine {
     }
 
     hideFloatingActionBar() {
+        this._renderedFloatingBarKey = null;
         if (this.floatingActionBar) {
             this.floatingActionBar.style.display = 'none';
         }
@@ -1498,18 +1544,52 @@ window.DrawingEngine = class DrawingEngine {
     }
 
     // MENÚ CONTEXTUAL DEL GRÁFICO (CLIC DERECHO EN ÁREA VACÍA / VELAS)
-    showChartContextMenu(clientX, clientY) {
+    showChartContextMenu(clientX, clientY, canvasX = null, canvasY = null) {
         this.hideContextMenu();
 
+        const proApi = (typeof window !== 'undefined' && window.ChartProFeatures) ? window.ChartProFeatures : null;
         const menu = document.createElement('div');
         menu.id = 'chart-context-menu';
         menu.className = 'custom-chart-context-menu';
+
+        const proItemsHtml = proApi ? `
+            <div class="context-menu-item" id="ctx-pro-cmd">
+                <span class="ctx-icon">⌘</span>
+                <span class="ctx-text">Paleta de Comandos (Ctrl+K)</span>
+            </div>
+            <div class="context-menu-item" id="ctx-pro-alert">
+                <span class="ctx-icon">🔔</span>
+                <span class="ctx-text">Crear Alerta aquí (Alt+A)</span>
+            </div>
+            <div class="context-menu-item" id="ctx-pro-hline">
+                <span class="ctx-icon">➖</span>
+                <span class="ctx-text">Línea Horizontal aquí (Alt+H)</span>
+            </div>
+            <div class="context-menu-item" id="ctx-pro-sessions">
+                <span class="ctx-icon">🕒</span>
+                <span class="ctx-text">Sesiones (${proApi.isSessionsEnabled() ? 'ON' : 'OFF'})</span>
+            </div>
+            <div class="context-menu-item" id="ctx-pro-pdh">
+                <span class="ctx-icon">📊</span>
+                <span class="ctx-text">PDH / PDL Anterior (${proApi.isPdhPdlEnabled() ? 'ON' : 'OFF'})</span>
+            </div>
+            <div class="context-menu-item" id="ctx-pro-order">
+                <span class="ctx-icon">🛒</span>
+                <span class="ctx-text">Botones Comprar / Vender</span>
+            </div>
+            <div class="context-menu-item" id="ctx-pro-export">
+                <span class="ctx-icon">📸</span>
+                <span class="ctx-text">Exportar PNG Limpio</span>
+            </div>
+            <div class="context-menu-divider" style="height:1px; background:#2a2e39; margin:4px 0;"></div>
+        ` : '';
 
         menu.innerHTML = `
             <div class="context-menu-header">
                 <span>OPCIONES DEL GRÁFICO</span>
                 <span>📈</span>
             </div>
+            ${proItemsHtml}
             <div class="context-menu-item" id="ctx-chart-center">
                 <span class="ctx-icon">🎯</span>
                 <span class="ctx-text">Centrar vista al precio</span>
@@ -1546,6 +1626,18 @@ window.DrawingEngine = class DrawingEngine {
             };
         };
 
+        if (proApi) {
+            bindChartClick('#ctx-pro-cmd', () => proApi.openCommandPalette());
+            bindChartClick('#ctx-pro-alert', () => proApi.addAlertAtPixel(canvasY));
+            bindChartClick('#ctx-pro-hline', () => proApi.addHorizontalLineAtPixel(canvasY));
+            bindChartClick('#ctx-pro-sessions', () => proApi.toggleSessionsLayer());
+            bindChartClick('#ctx-pro-pdh', () => proApi.togglePdhPdlLayer());
+            bindChartClick('#ctx-pro-order', () => {
+                if (window.QuantVisorAPI) window.QuantVisorAPI.toggleOrderOverlay();
+            });
+            bindChartClick('#ctx-pro-export', () => proApi.exportCleanChartPng());
+        }
+
         bindChartClick('#ctx-chart-center', () => this.centerChartToPrice());
         bindChartClick('#ctx-chart-reset-scale', () => this.resetPriceScale());
         bindChartClick('#ctx-chart-fit', () => this.fitChartContent());
@@ -1556,8 +1648,8 @@ window.DrawingEngine = class DrawingEngine {
     }
 
     positionMenuSafely(menu, clientX, clientY) {
-        const menuW = 220;
-        const menuH = 220;
+        const menuW = (menu && menu.offsetWidth) ? menu.offsetWidth : 230;
+        const menuH = (menu && menu.offsetHeight) ? menu.offsetHeight : 320;
         let x = clientX;
         let y = clientY;
         if (x + menuW > window.innerWidth) x = window.innerWidth - menuW - 10;
@@ -1855,7 +1947,7 @@ window.DrawingEngine = class DrawingEngine {
                 this.updateFloatingActionBar();
                 this.showContextMenu(e.clientX, e.clientY, hit.drawing);
             } else {
-                this.showChartContextMenu(e.clientX, e.clientY);
+                this.showChartContextMenu(e.clientX, e.clientY, mouseX, mouseY);
             }
         };
 
@@ -1936,6 +2028,10 @@ window.DrawingEngine = class DrawingEngine {
     redraw() {
         this.ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
 
+        if (typeof window !== 'undefined' && window.ChartProFeatures && typeof window.ChartProFeatures.renderBackgroundLayers === 'function') {
+            window.ChartProFeatures.renderBackgroundLayers(this.ctx, this);
+        }
+
         // Renderizar Perfil de Volumen del Rango Visible (VRVP)
         if (this.vrvpData && this.vrvpData.enabled && this.vrvpData.candles.length > 0) {
             this.renderVolumeProfile(this.vrvpData);
@@ -1986,6 +2082,10 @@ window.DrawingEngine = class DrawingEngine {
                 this.ctx.fillText(p.level, p.x + 9, p.y + 3);
             }
             this.ctx.restore();
+        }
+
+        if (typeof window !== 'undefined' && window.ChartProFeatures && typeof window.ChartProFeatures.renderForegroundLayers === 'function') {
+            window.ChartProFeatures.renderForegroundLayers(this.ctx, this);
         }
 
         // Actualizar etiquetas flotantes HTML sobre el gráfico (Paridad TradingView)
@@ -2080,6 +2180,10 @@ window.DrawingEngine = class DrawingEngine {
             const botAmount = isLong ? riskAmount : rewardAmount;
 
             const topIsTarget = isLong;
+
+            if (document.activeElement && overlayElem.contains(document.activeElement)) {
+                continue;
+            }
 
             overlayElem.innerHTML = `
                 <!-- ETIQUETA SUPERIOR -->
@@ -2614,7 +2718,7 @@ window.DrawingEngine = class DrawingEngine {
         const mult2 = item.mult2 || 2.0;
         const color = item.color || '#2962ff';
 
-        const avwapSeries = window.IndicatorsEngine.calcularAnchoredVWAP(this.candles, anchorTime, [mult1, mult2]);
+        const avwapSeries = this.getCachedAnchoredVWAP(item);
         if (!avwapSeries || avwapSeries.length === 0) return;
 
         const pts = [];

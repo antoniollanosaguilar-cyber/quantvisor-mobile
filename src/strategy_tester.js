@@ -27,7 +27,22 @@ class StrategyTester {
         // Gráfico Nuevo Dedicado Exclusivo para Backtesting (Pestaña Separada)
         this.backtestChart = null;
         this.backtestCandleSeries = null;
+        this.btIndicatorSeries = [];
+        this.tradeHighlightSeries = null;
+        this.tradePriceLines = [];
+        this.bhSeries = null;
+        this.multiAssetCandlesMap = {};
+        this.pineStrategies = new Map();
+        this.dateRangePreset = 'all';
+        this.oosSplitPct = 0;
+        this.comparisonSnapshots = [];
+        this.lastGridResult = null;
+        this.lastWfaResult = null;
+        this.activeQuantLabView = 'qlab-view-grid';
         this.currentCandles = [];
+        this.currentChartSymbol = null;
+        this.backtestResizeObserver = null;
+        this.needsRefresh = false;
 
         // Estado del panel inferior
         this.isMaximized = false;
@@ -39,6 +54,7 @@ class StrategyTester {
         this.isMultiAsset = false;
         this.multiAssetSymbols = ['BTC-USD', 'ETH-USD', 'XAUUSD'];
         this.currentImportBot = null;
+        this._importJsonDirty = false;
 
         // Propiedades de Ejecución por Defecto
         this.executionProps = {
@@ -215,9 +231,23 @@ class StrategyTester {
                 if (raw) {
                     const list = JSON.parse(raw);
                     if (Array.isArray(list)) {
+                        let dirty = false;
                         list.forEach(([k, v]) => {
-                            if (k && v) this.customStrategies.set(k, v);
+                            if (k && v) {
+                                if ('mt5Native' in v || 'mt5ExpertPath' in v || 'mt5StageError' in v) {
+                                    delete v.mt5Native;
+                                    delete v.mt5ExpertPath;
+                                    delete v.mt5StageError;
+                                    dirty = true;
+                                }
+                                if (v.category && String(v.category).includes('MT5 Nativo')) {
+                                    v.category = v.multiAsset ? 'Bot Multi-Activo' : 'Bot Personalizado';
+                                    dirty = true;
+                                }
+                                this.customStrategies.set(k, v);
+                            }
                         });
+                        if (dirty) this.guardarCustomStrategies();
                     }
                 }
             }
@@ -289,6 +319,7 @@ class StrategyTester {
             mcInputIterations: document.getElementById('mc-input-iterations'),
             mcInputRuin: document.getElementById('mc-input-ruin'),
             mcInputTarget: document.getElementById('mc-input-target'),
+            mcInputMode: document.getElementById('mc-input-mode'),
             mcKpiRuin: document.getElementById('mc-kpi-ruin'),
             mcKpiPass: document.getElementById('mc-kpi-pass'),
             mcKpiP5: document.getElementById('mc-kpi-p5'),
@@ -299,6 +330,38 @@ class StrategyTester {
 
             // Controles de Modo Mono / Multi-Activo
             btModeSelect: document.getElementById('bt-mode-select'),
+            btRangeSelect: document.getElementById('bt-range-select'),
+            btOosSelect: document.getElementById('bt-oos-select'),
+            btMultiChartSwitcher: document.getElementById('bt-multi-chart-switcher'),
+            btTradeFocusBanner: document.getElementById('bt-trade-focus-banner'),
+            btTradeFocusText: document.getElementById('bt-trade-focus-text'),
+            btnBtClearFocus: document.getElementById('btn-bt-clear-focus'),
+            btnSaveSnapshot: document.getElementById('btn-save-snapshot'),
+            qlabSnapCount: document.getElementById('qlab-snap-count'),
+            btnSendToMt5: document.getElementById('btn-send-to-mt5'),
+            qlabSubtabBtns: document.querySelectorAll('.qlab-subtab-btn'),
+            qlabPanels: document.querySelectorAll('.qlab-panel'),
+            qlabParamX: document.getElementById('qlab-param-x'),
+            qlabXMin: document.getElementById('qlab-x-min'),
+            qlabXMax: document.getElementById('qlab-x-max'),
+            qlabXSteps: document.getElementById('qlab-x-steps'),
+            qlabParamY: document.getElementById('qlab-param-y'),
+            qlabYMin: document.getElementById('qlab-y-min'),
+            qlabYMax: document.getElementById('qlab-y-max'),
+            qlabYSteps: document.getElementById('qlab-y-steps'),
+            qlabMetric: document.getElementById('qlab-metric'),
+            btnRunGridOpt: document.getElementById('btn-run-grid-opt'),
+            qlabGridBestBanner: document.getElementById('qlab-grid-best-banner'),
+            qlabGridHeatmap: document.getElementById('qlab-grid-heatmap'),
+            qlabWfaFolds: document.getElementById('qlab-wfa-folds'),
+            qlabWfaTrainPct: document.getElementById('qlab-wfa-train-pct'),
+            btnRunWfa: document.getElementById('btn-run-wfa'),
+            qlabWfaSummary: document.getElementById('qlab-wfa-summary'),
+            qlabWfaTableBody: document.getElementById('qlab-wfa-table-body'),
+            btnQlabAddSnap: document.getElementById('btn-qlab-add-snap'),
+            btnQlabClearSnaps: document.getElementById('btn-qlab-clear-snaps'),
+            qlabCompareCanvas: document.getElementById('qlab-compare-canvas'),
+            qlabCompareTableBody: document.getElementById('qlab-compare-table-body'),
             btSingleSymbolWrap: document.getElementById('bt-single-symbol-wrap'),
             btMultiSymbolWrap: document.getElementById('bt-multi-symbol-wrap'),
             btMultiSymbolsInput: document.getElementById('bt-multi-symbols-input'),
@@ -415,9 +478,6 @@ class StrategyTester {
         if (this.dom.btnBottomTester) this.dom.btnBottomTester.addEventListener('click', togglePanelHandler);
         if (this.dom.btnTopTester) this.dom.btnTopTester.addEventListener('click', togglePanelHandler);
 
-        // Resizer / Splitter Dragging
-        this.initResizer();
-
         // Filtros y Búsqueda del Trade Blotter
         if (this.dom.blotterFilterPills) {
             this.dom.blotterFilterPills.forEach(pill => {
@@ -465,7 +525,76 @@ class StrategyTester {
                 this.isMultiAsset = isMulti;
                 if (this.dom.btSingleSymbolWrap) this.dom.btSingleSymbolWrap.style.display = isMulti ? 'none' : 'flex';
                 if (this.dom.btMultiSymbolWrap) this.dom.btMultiSymbolWrap.style.display = isMulti ? 'flex' : 'none';
+                if (!isMulti) this.renderizarSwitcherMultiActivo([], {});
             });
+        }
+
+        if (this.dom.btRangeSelect) {
+            this.dom.btRangeSelect.addEventListener('change', (e) => {
+                this.dateRangePreset = e.target.value || 'all';
+                this.ejecutarBacktest();
+            });
+        }
+
+        if (this.dom.btOosSelect) {
+            this.dom.btOosSelect.addEventListener('change', (e) => {
+                this.oosSplitPct = parseInt(e.target.value, 10) || 0;
+                if (this.lastBacktestResult) {
+                    const candlesForOos = this.lastBacktestResult.candles || this.currentCandles || [];
+                    if (this.oosSplitPct > 0 && typeof window !== 'undefined' && window.BacktestAnalytics) {
+                        this.lastBacktestResult.oosReport = window.BacktestAnalytics.computeInSampleOutOfSampleSplit(
+                            this.lastBacktestResult.trades || [],
+                            candlesForOos,
+                            this.executionProps.initialCapital || 10000,
+                            this.oosSplitPct
+                        );
+                    } else {
+                        this.lastBacktestResult.oosReport = null;
+                    }
+                    this.renderizarResumenKPIs();
+                }
+            });
+        }
+
+        if (this.dom.btnBtClearFocus) {
+            this.dom.btnBtClearFocus.addEventListener('click', () => this.limpiarHighlightTrade());
+        }
+
+        if (this.dom.btnSaveSnapshot) {
+            this.dom.btnSaveSnapshot.addEventListener('click', () => this.guardarSnapshotActual());
+        }
+        if (this.dom.btnQlabAddSnap) {
+            this.dom.btnQlabAddSnap.addEventListener('click', () => this.guardarSnapshotActual());
+        }
+        if (this.dom.btnQlabClearSnaps) {
+            this.dom.btnQlabClearSnaps.addEventListener('click', () => {
+                this.comparisonSnapshots = [];
+                if (this.dom.qlabSnapCount) this.dom.qlabSnapCount.textContent = '(0)';
+                this.renderizarComparadorSnapshots();
+            });
+        }
+        if (this.dom.btnSendToMt5) {
+            this.dom.btnSendToMt5.addEventListener('click', () => this.enviarEstrategiaAMT5());
+        }
+        if (this.dom.qlabSubtabBtns) {
+            this.dom.qlabSubtabBtns.forEach(btn => {
+                btn.addEventListener('click', () => {
+                    const viewId = btn.getAttribute('data-qlab-view');
+                    if (viewId) this.cambiarVistaQuantLab(viewId);
+                });
+            });
+        }
+        if (this.dom.qlabParamX) {
+            this.dom.qlabParamX.addEventListener('change', () => this.sincronizarRangosParamQuantLab('x'));
+        }
+        if (this.dom.qlabParamY) {
+            this.dom.qlabParamY.addEventListener('change', () => this.sincronizarRangosParamQuantLab('y'));
+        }
+        if (this.dom.btnRunGridOpt) {
+            this.dom.btnRunGridOpt.addEventListener('click', () => this.ejecutarOptimizacionGrid());
+        }
+        if (this.dom.btnRunWfa) {
+            this.dom.btnRunWfa.addEventListener('click', () => this.ejecutarWalkForward());
         }
 
         // Cargar Bot / Estrategia (.mq5 / .ex5 / .json)
@@ -490,6 +619,8 @@ class StrategyTester {
     }
 
     initResizer() {
+        if (this._resizerInitialized) return;
+        this._resizerInitialized = true;
         if (!this.dom.splitter || !this.dom.panel) return;
         let isDragging = false;
         let startY = 0;
@@ -585,6 +716,11 @@ class StrategyTester {
             this.renderizarTradeBlotter();
         } else if (tabId === 'tab-montecarlo') {
             setTimeout(() => this.renderizarMonteCarlo(), 50);
+        } else if (tabId === 'tab-quantlab') {
+            this.poblarControlesQuantLab();
+            if (this.activeQuantLabView === 'qlab-view-compare') {
+                setTimeout(() => this.renderizarComparadorSnapshots(), 50);
+            }
         }
     }
 
@@ -596,6 +732,9 @@ class StrategyTester {
 
         const strat = this.getEstrategiaActiva();
         if (strat) {
+            if (this.dom.selectStrategyTester) {
+                this.dom.selectStrategyTester.title = `${strat.name} [${strat.category || 'Custom'}]`;
+            }
             if (strat.multiAsset) {
                 this.isMultiAsset = true;
                 const syms = (strat.symbols && strat.symbols.length > 0) ? strat.symbols : this.multiAssetSymbols;
@@ -611,13 +750,14 @@ class StrategyTester {
                 if (this.dom.btSingleSymbolWrap) this.dom.btSingleSymbolWrap.style.display = 'flex';
                 if (this.dom.btMultiSymbolWrap) this.dom.btMultiSymbolWrap.style.display = 'none';
                 if (this.dom.selectSymbol) this.dom.selectSymbol.value = sym;
-                window.currentSymbol = sym;
             }
         }
 
+        this.monteCarloResult = null;
         this.blotterCurrentPage = 1;
         this.limpiarMarcadoresEnGrafico();
         this.renderizarFormularioPropiedades();
+        this.poblarControlesQuantLab();
         this.ejecutarBacktest();
     }
 
@@ -647,6 +787,36 @@ class StrategyTester {
             todas[id] = b;
         });
 
+        // Incluir estrategias guardadas desde el Editor Pine Script
+        this.pineStrategies = new Map();
+        try {
+            if (typeof localStorage !== 'undefined') {
+                const rawPine = localStorage.getItem('quantvisor_custom_pine_indicators');
+                if (rawPine) {
+                    const parsedPine = JSON.parse(rawPine);
+                    if (Array.isArray(parsedPine)) {
+                        parsedPine.forEach((p, idx) => {
+                            if (p && p.code) {
+                                const pineId = `pine_bt_${p.id || idx}`;
+                                const pineStrat = {
+                                    id: pineId,
+                                    name: `🌲 [Pine] ${p.name || 'Estrategia Pine'}`,
+                                    category: 'Pine Script (Nativo)',
+                                    description: `Script Pine Script (${p.name || pineId}) evaluado por el motor Rust.`,
+                                    strategyType: 'pine_custom',
+                                    isPine: true,
+                                    pineCode: p.code,
+                                    params: { stopLossAtr: 1.5, takeProfitAtr: 2.5 }
+                                };
+                                this.pineStrategies.set(pineId, pineStrat);
+                                todas[pineId] = pineStrat;
+                            }
+                        });
+                    }
+                }
+            }
+        } catch (e) {}
+
         const opciones = Object.values(todas).map(strat => 
             `<option value="${strat.id}">${strat.name} [${strat.category}]</option>`
         ).join('');
@@ -656,6 +826,10 @@ class StrategyTester {
         
         if (this.dom.selectStrategyTester && this.activeStrategyId) this.dom.selectStrategyTester.value = this.activeStrategyId;
         if (this.dom.selectStrategyTop && this.activeStrategyId) this.dom.selectStrategyTop.value = this.activeStrategyId;
+        const activeStratForTip = this.getEstrategiaActiva();
+        if (this.dom.selectStrategyTester && activeStratForTip) {
+            this.dom.selectStrategyTester.title = `${activeStratForTip.name} [${activeStratForTip.category || 'Custom'}]`;
+        }
 
         // Poblar selector de símbolos del backtester (combinando por defecto + datasets CSV cargados + símbolos de bots)
         if (this.dom.selectSymbol) {
@@ -761,11 +935,14 @@ class StrategyTester {
                     const diff = d.close - d.open;
                     const isUp = diff >= 0;
                     const color = isUp ? '#089981' : '#f23645';
-                    legEl.innerHTML = `<span style="font-weight: bold; color: #fff;">${curSym}</span> ${badge} <span style="color:#5b8cff;">[${stratName}]</span> O:<span style="color:${color};">${d.open.toFixed(2)}</span> H:<span style="color:${color};">${d.high.toFixed(2)}</span> L:<span style="color:${color};">${d.low.toFixed(2)}</span> C:<span style="color:${color};">${d.close.toFixed(2)}</span>`;
+                    legEl.innerHTML = `<span style="font-weight: bold; color: #fff;">${curSym}</span> ${badge} <span style="color:#5b8cff;">[${stratName}]</span> O:<span style="color:${color};">${this.formatPrecio(d.open)}</span> H:<span style="color:${color};">${this.formatPrecio(d.high)}</span> L:<span style="color:${color};">${this.formatPrecio(d.low)}</span> C:<span style="color:${color};">${this.formatPrecio(d.close)}</span>`;
                 }
             });
 
-            new ResizeObserver(() => this.resizeCharts()).observe(container);
+            if (!this.backtestResizeObserver && typeof ResizeObserver !== 'undefined') {
+                this.backtestResizeObserver = new ResizeObserver(() => this.resizeCharts());
+                this.backtestResizeObserver.observe(container);
+            }
         }
     }
 
@@ -778,6 +955,168 @@ class StrategyTester {
         legEl.innerHTML = `<span style="font-weight: bold; color: #fff;">${sym}</span> ${badge} <span style="color:#5b8cff;">[${stratName}]</span> <span style="color:#787b86;">Gráfico Cuantitativo Dedicado</span>`;
     }
 
+    aplicarFiltroRangoCandles(rawCandles) {
+        if (!Array.isArray(rawCandles) || rawCandles.length < 30) return rawCandles || [];
+        if (!this.dateRangePreset || this.dateRangePreset === 'all') return rawCandles;
+        if (typeof window !== 'undefined' && window.BacktestAnalytics && typeof window.BacktestAnalytics.filterCandlesByRange === 'function') {
+            const filtered = window.BacktestAnalytics.filterCandlesByRange(rawCandles, this.dateRangePreset);
+            return (filtered && filtered.length >= 30) ? filtered : rawCandles;
+        }
+        return rawCandles;
+    }
+
+    limpiarOverlaysEstrategia() {
+        if (this.backtestChart && Array.isArray(this.btIndicatorSeries) && this.btIndicatorSeries.length > 0) {
+            this.btIndicatorSeries.forEach(s => {
+                try {
+                    if (typeof this.backtestChart.removeSeries === 'function') {
+                        this.backtestChart.removeSeries(s);
+                    }
+                } catch (e) {}
+            });
+        }
+        this.btIndicatorSeries = [];
+    }
+
+    renderizarOverlaysEstrategia(candles, strat) {
+        this.limpiarOverlaysEstrategia();
+        if (!this.backtestChart || typeof this.backtestChart.addLineSeries !== 'function') return;
+        if (!Array.isArray(candles) || candles.length < 15 || !strat) return;
+        const ind = (typeof window !== 'undefined' && window.IndicatorsEngine) ? window.IndicatorsEngine : null;
+        if (!ind) return;
+
+        const addLine = (pts, color, lineStyle = 0) => {
+            if (!Array.isArray(pts) || pts.length === 0) return;
+            const cleanPts = pts.filter(p => p && Number.isFinite(p.time) && Number.isFinite(p.value));
+            if (cleanPts.length === 0) return;
+            try {
+                const s = this.backtestChart.addLineSeries({
+                    color,
+                    lineWidth: 1,
+                    lineStyle,
+                    priceLineVisible: false,
+                    lastValueVisible: false,
+                    crosshairMarkerVisible: false
+                });
+                s.setData(cleanPts);
+                this.btIndicatorSeries.push(s);
+            } catch (e) {}
+        };
+
+        const stType = strat.strategyType || strat.id;
+        const p = strat.params || {};
+        if (stType === 'cruce_ema' || stType === 'ema_cross') {
+            if (ind.calcularEMA) {
+                addLine(ind.calcularEMA(candles, p.fastPeriod || 20), '#ff9800');
+                addLine(ind.calcularEMA(candles, p.slowPeriod || 50), '#2962ff');
+            }
+        } else if (stType === 'rsi_reversion') {
+            if (ind.calcularEMA) addLine(ind.calcularEMA(candles, p.filterEma || 200), '#ff9800');
+        } else if (stType === 'bollinger_bounce' || stType === 'btc_vcp' || stType === 'vcp_squeeze' || stType === 'squeeze_momentum') {
+            if (ind.calcularBollinger) {
+                const bb = ind.calcularBollinger(candles, p.bbPeriod || p.bbLength || p.period || 20, p.bbMult || p.mult || 2.0);
+                addLine(bb.upper, 'rgba(33, 150, 243, 0.72)');
+                addLine(bb.lower, 'rgba(33, 150, 243, 0.72)');
+            }
+            if ((stType === 'btc_vcp' || stType === 'vcp_squeeze') && ind.calcularEMA) {
+                addLine(ind.calcularEMA(candles, p.emaPeriod || 200), '#ff9800');
+            }
+        } else if (!strat.isPine) {
+            if (ind.calcularDonchian) {
+                const don = ind.calcularDonchian(candles, p.donchianPeriod || p.entryPeriod || 20);
+                addLine(don.upper, 'rgba(8, 153, 129, 0.65)', 2);
+                addLine(don.lower, 'rgba(242, 54, 69, 0.65)', 2);
+            }
+        }
+    }
+
+    limpiarHighlightTrade() {
+        if (this.backtestChart && this.tradeHighlightSeries) {
+            try {
+                if (typeof this.backtestChart.removeSeries === 'function') {
+                    this.backtestChart.removeSeries(this.tradeHighlightSeries);
+                }
+            } catch (e) {}
+        }
+        this.tradeHighlightSeries = null;
+
+        if (this.backtestCandleSeries && Array.isArray(this.tradePriceLines) && this.tradePriceLines.length > 0) {
+            this.tradePriceLines.forEach(pl => {
+                try {
+                    if (typeof this.backtestCandleSeries.removePriceLine === 'function') {
+                        this.backtestCandleSeries.removePriceLine(pl);
+                    }
+                } catch (e) {}
+            });
+        }
+        this.tradePriceLines = [];
+
+        if (this.dom && this.dom.btTradeFocusBanner) {
+            this.dom.btTradeFocusBanner.style.display = 'none';
+        }
+    }
+
+    renderizarSwitcherMultiActivo(symbolsList, candlesMap) {
+        const switcher = this.dom ? this.dom.btMultiChartSwitcher : null;
+        if (!switcher) return;
+        const syms = Array.isArray(symbolsList) ? symbolsList.filter(s => candlesMap && candlesMap[s]) : [];
+        if (!this.isMultiAsset || syms.length === 0) {
+            switcher.style.display = 'none';
+            switcher.innerHTML = '';
+            return;
+        }
+        const esc = (v) => (typeof window !== 'undefined' && window.BacktestAnalytics)
+            ? window.BacktestAnalytics.escapeHtml(v)
+            : String(v || '').replace(/[<>"'&]/g, '');
+
+        switcher.style.display = 'flex';
+        switcher.innerHTML = syms.map(sym => {
+            const activeCls = sym === this.currentChartSymbol ? ' active' : '';
+            return `<button type="button" class="bt-sym-pill${activeCls}" data-bt-sym="${esc(sym)}">${esc(sym)}</button>`;
+        }).join('');
+
+        if (!switcher._hasMultiDelegate) {
+            switcher._hasMultiDelegate = true;
+            switcher.addEventListener('click', (e) => {
+                const btn = e.target && e.target.closest ? e.target.closest('.bt-sym-pill') : null;
+                if (!btn) return;
+                const sym = btn.getAttribute('data-bt-sym');
+                if (sym) this.cambiarGraficoMultiActivo(sym);
+            });
+        }
+    }
+
+    cambiarGraficoMultiActivo(sym) {
+        const candles = this.multiAssetCandlesMap && this.multiAssetCandlesMap[sym];
+        const strat = (this.lastBacktestResult && this.lastBacktestResult.strategy) || this.getEstrategiaActiva();
+        if (!candles || candles.length === 0) {
+            return;
+        }
+
+        this.garantizarBacktestChart();
+        this.currentChartSymbol = sym;
+        this.currentCandles = candles;
+        this.limpiarHighlightTrade();
+
+        if (this.backtestCandleSeries) {
+            this.backtestCandleSeries.setData(candles);
+        }
+        this.renderizarOverlaysEstrategia(candles, strat);
+        this.actualizarMarcadoresEnGrafico();
+        if (this.backtestChart && this.backtestChart.timeScale()) {
+            this.backtestChart.timeScale().fitContent();
+        }
+        const isSymCsv = !!(this.resolverDatasetCSV(sym));
+        this.actualizarLeyendaBacktest(sym, (strat && strat.name) || 'Multi-Activo', isSymCsv, candles.length);
+
+        const switcher = this.dom ? this.dom.btMultiChartSwitcher : null;
+        if (switcher && typeof switcher.querySelectorAll === 'function') {
+            switcher.querySelectorAll('.bt-sym-pill').forEach(btn => {
+                btn.classList.toggle('active', btn.getAttribute('data-bt-sym') === sym);
+            });
+        }
+    }
+
     // =========================================================================
     // MOTOR CUANTITATIVO DE BACKTESTING
     // =========================================================================
@@ -785,10 +1124,13 @@ class StrategyTester {
         const strat = this.getEstrategiaActiva();
         if (!strat) return;
 
+        this.monteCarloResult = null;
+        this.needsRefresh = false;
+        this.limpiarHighlightTrade();
         this.limpiarMarcadoresEnGrafico();
 
-        // Comprobar si estamos en Modo Multi-Activo (o si la estrategia es de cartera multi-activo)
-        if (this.isMultiAsset || (strat && strat.multiAsset)) {
+        // Comprobar si estamos en Modo Multi-Activo (respetando cambio manual en #bt-mode-select)
+        if (this.isMultiAsset) {
             let symbolsList = [];
             if (this.dom.btMultiSymbolsInput && this.dom.btMultiSymbolsInput.value.trim()) {
                 symbolsList = this.dom.btMultiSymbolsInput.value.split(',').map(s => s.trim().toUpperCase()).filter(Boolean);
@@ -825,13 +1167,16 @@ class StrategyTester {
                 esDeCsv = true;
                 console.log(`📂 Auto-cargado dataset CSV desde disco para '${curSym}': ${candles.length} velas.`);
             } else {
-                // 3. Fallback a velas en vivo / API / sintéticas
-                candles = await this.obtenerVelasParaSimbolo(curSym);
+                // 3. Fallback a velas en vivo / API / sintéticas respetando la temporalidad elegida
+                candles = await this.obtenerVelasParaSimbolo(curSym, curTf);
                 this.currentCandles = candles;
                 this.currentCandlesSymbol = curSym;
                 esDeCsv = false;
             }
         }
+
+        candles = this.aplicarFiltroRangoCandles(candles);
+        this.currentCandles = candles;
 
         if (!candles || candles.length < 30) {
             console.warn("⚠️ No hay suficientes velas para ejecutar el backtest (mínimo 30).");
@@ -850,8 +1195,11 @@ class StrategyTester {
         }
 
         this.garantizarBacktestChart();
+        this.renderizarSwitcherMultiActivo([], {});
+        this.currentChartSymbol = curSym;
         if (this.backtestCandleSeries && candles.length > 0) {
             this.backtestCandleSeries.setData(candles);
+            this.renderizarOverlaysEstrategia(candles, strat);
             if (this.backtestChart && this.backtestChart.timeScale()) {
                 this.backtestChart.timeScale().fitContent();
             }
@@ -859,8 +1207,8 @@ class StrategyTester {
 
         this.actualizarLeyendaBacktest(curSym, strat.name, esDeCsv, candles.length);
 
-        // Si es dataset CSV, omitir Tauri nativo (diseñado para feed live de MT5) y ejecutar en simulador JS local barra a barra
-        const invoke = (!esDeCsv && window.__TAURI__ && window.__TAURI__.core) ? window.__TAURI__.core.invoke : (!esDeCsv && window.__TAURI__ ? window.__TAURI__.invoke : null);
+        // Ejecutar en motor nativo Rust (para Live, CSV y Pine Script) cuando el runtime Tauri esté disponible
+        const invoke = this._getTauriInvoke();
         if (invoke) {
             try {
                 const rustConfig = this.construirRustConfig(strat, this.executionProps);
@@ -879,11 +1227,13 @@ class StrategyTester {
             }
         }
 
-        // Ejecutar en motor JS local de alta velocidad (Navegador / Fallback / CSV)
+        // Ejecutar en motor JS local de alta velocidad (Navegador / Fallback / Estrategias sin mapeo Rust)
         this.ejecutarBacktestJS(candles, strat, curSym, esDeCsv);
     }
 
-    async obtenerVelasParaSimbolo(sym) {
+    async obtenerVelasParaSimbolo(sym, tf = null) {
+        const curTf = tf || (this.dom.selectTf ? this.dom.selectTf.value : null) || window.currentInterval || '1h';
+
         // Prioridad 1: Dataset CSV en memoria
         const csvMatch = this.resolverDatasetCSV(sym);
         if (csvMatch && csvMatch.candles && csvMatch.candles.length >= 10) {
@@ -896,8 +1246,9 @@ class StrategyTester {
             return autoCsv;
         }
 
-        // Prioridad 3: Historial en memoria de la ventana principal
-        if (sym === window.currentSymbol && window.historialVelas && window.historialVelas.length >= 30) {
+        // Prioridad 3: Historial en memoria de la ventana principal sólo si coincide símbolo Y temporalidad
+        const mainTf = window.currentInterval || '1h';
+        if (sym === window.currentSymbol && curTf === mainTf && window.historialVelas && window.historialVelas.length >= 30) {
             return window.historialVelas;
         }
 
@@ -905,26 +1256,27 @@ class StrategyTester {
         const invoke = (window.__TAURI__ && window.__TAURI__.core) ? window.__TAURI__.core.invoke : (window.__TAURI__ ? window.__TAURI__.invoke : null);
         if (invoke) {
             try {
-                const curTf = (this.dom.selectTf ? this.dom.selectTf.value : null) || window.currentInterval || '1h';
                 const fetched = await invoke('cargar_historial', { simbolo: sym, intervalo: curTf });
                 if (fetched && fetched.length >= 30) return fetched;
             } catch(e) {}
         }
 
         // Prioridad 5: API de servidor local
-        try {
-            const resp = await fetch(`/api/history?symbol=${encodeURIComponent(sym)}&interval=1h`);
-            if (resp.ok) {
-                const data = await resp.json();
-                if (Array.isArray(data) && data.length >= 30) return data;
-            }
-        } catch(e) {}
+        if (!invoke) {
+            try {
+                const resp = await fetch(`/api/history?symbol=${encodeURIComponent(sym)}&interval=${encodeURIComponent(curTf)}`);
+                if (resp.ok) {
+                    const data = await resp.json();
+                    if (Array.isArray(data) && data.length >= 30) return data;
+                }
+            } catch(e) {}
+        }
 
-        // Prioridad 6: Generador sintético de pruebas
+        // Prioridad 6: Generador sintético de pruebas (no devolver velas 1h de Live si el TF pedido difiere)
         if (typeof window.generarVelasSinteticasGenericas === 'function') {
             return window.generarVelasSinteticasGenericas(sym, 300);
         }
-        return window.historialVelas || [];
+        return (sym === window.currentSymbol && curTf === mainTf) ? (window.historialVelas || []) : [];
     }
 
     async ejecutarBacktestMultiActivo(symbolsList, strat) {
@@ -932,26 +1284,36 @@ class StrategyTester {
             symbolsList = ['BTC-USD', 'ETH-USD', 'XAUUSD'];
         }
 
+        this.monteCarloResult = null;
+        this.needsRefresh = false;
+        const curTf = (this.dom.selectTf ? this.dom.selectTf.value : null) || window.currentInterval || '1h';
         console.log(`🌐 Ejecutando Backtest Multi-Activo en ${symbolsList.length} activos:`, symbolsList);
         const totalCapital = this.executionProps.initialCapital || 10000;
         const capPerSymbol = totalCapital / symbolsList.length;
 
         let allTrades = [];
         const breakdown = {};
+        const candlesMap = {};
         let firstCandles = null;
+        let firstSymbol = null;
 
         let csvMatchesCount = 0;
         for (const sym of symbolsList) {
             const isSymCsv = !!(this.resolverDatasetCSV(sym));
             if (isSymCsv) csvMatchesCount++;
 
-            const candles = await this.obtenerVelasParaSimbolo(sym);
+            let candles = await this.obtenerVelasParaSimbolo(sym, curTf);
+            candles = this.aplicarFiltroRangoCandles(candles);
             if (!candles || candles.length < 30) {
                 console.warn(`⚠️ Omitiendo ${sym}: velas insuficientes (${candles ? candles.length : 0}).`);
                 continue;
             }
 
-            if (!firstCandles) firstCandles = candles;
+            candlesMap[sym] = candles;
+            if (!firstCandles) {
+                firstCandles = candles;
+                firstSymbol = sym;
+            }
 
             const sim = this.simularTradesParaVelas(candles, strat, sym, capPerSymbol);
             const symTrades = sim.trades;
@@ -972,16 +1334,22 @@ class StrategyTester {
             allTrades.push(...symTrades);
         }
 
+        this.multiAssetCandlesMap = candlesMap;
         // Si tenemos velas de al menos un símbolo, dibujarlas en el chart dedicado del tester
         this.garantizarBacktestChart();
+        this.currentChartSymbol = firstSymbol;
         if (firstCandles && this.backtestCandleSeries) {
+            this.currentCandles = firstCandles;
             this.backtestCandleSeries.setData(firstCandles);
+            this.renderizarOverlaysEstrategia(firstCandles, strat);
             if (this.backtestChart && this.backtestChart.timeScale()) {
                 this.backtestChart.timeScale().fitContent();
             }
         }
+        const totalCandlesCount = Object.values(candlesMap).reduce((sum, arr) => sum + (Array.isArray(arr) ? arr.length : 0), 0);
+        this.renderizarSwitcherMultiActivo(symbolsList, candlesMap);
 
-        this.actualizarLeyendaBacktest(symbolsList.join(' / '), strat.name, csvMatchesCount > 0, allTrades.length);
+        this.actualizarLeyendaBacktest(symbolsList.join(' / '), strat.name, csvMatchesCount > 0, totalCandlesCount);
 
         if (allTrades.length === 0) {
             console.warn("⚠️ No se generaron operaciones en la cesta multi-activo.");
@@ -992,10 +1360,13 @@ class StrategyTester {
                 isMultiAsset: true,
                 symbols: symbolsList,
                 breakdown: breakdown,
-                candlesCount: 0,
+                candlesCount: totalCandlesCount,
                 isCsv: csvMatchesCount > 0,
                 csvCount: csvMatchesCount
             };
+            if (this.dom.tradesCountBadge) {
+                this.dom.tradesCountBadge.innerText = '0 Operaciones';
+            }
             this.renderizarResumenKPIs();
             this.renderizarTradeBlotter();
             return;
@@ -1023,15 +1394,20 @@ class StrategyTester {
         });
 
         const portfolioMetrics = this.calcularMetricas(allTrades, totalCapital, portfolioBalance, maxDDUSD, maxDDPct);
+        const oosReport = (this.oosSplitPct > 0 && firstCandles && typeof window !== 'undefined' && window.BacktestAnalytics)
+            ? window.BacktestAnalytics.computeInSampleOutOfSampleSplit(allTrades, firstCandles, totalCapital, this.oosSplitPct)
+            : null;
 
         this.lastBacktestResult = {
             strategy: strat,
             trades: allTrades,
             metrics: portfolioMetrics,
+            candles: firstCandles || [],
+            oosReport,
             isMultiAsset: true,
             symbols: symbolsList,
             breakdown: breakdown,
-            candlesCount: allTrades.length,
+            candlesCount: totalCandlesCount,
             isCsv: csvMatchesCount > 0,
             csvCount: csvMatchesCount
         };
@@ -1044,7 +1420,7 @@ class StrategyTester {
         this.actualizarMarcadoresEnGrafico();
 
         if (this.dom.tradesCountBadge) {
-            this.dom.tradesCountBadge.innerText = allTrades.length;
+            this.dom.tradesCountBadge.innerText = `${allTrades.length} Operaciones`;
         }
 
         console.log(`✅ Backtest Multi-Activo completado: ${allTrades.length} operaciones consolidadas en ${symbolsList.length} activos. PnL Total: $${portfolioMetrics.netProfit.toFixed(2)} (${portfolioMetrics.returnPct.toFixed(2)}%).`);
@@ -1053,136 +1429,167 @@ class StrategyTester {
     construirRustConfig(strat, props) {
         let rustStratName = null;
         let params = {};
+        const p = (strat && strat.params) ? strat.params : {};
+        const stId = (strat && (strat.strategyType || strat.id)) || '';
 
-        if (strat.id === 'cruce_ema') {
+        if (stId === 'cruce_ema' || stId === 'ema_cross') {
             rustStratName = 'MA_CROSS_MOMENTUM';
             params = {
-                ema_fast: strat.params.fastPeriod || 20,
-                ema_slow: strat.params.slowPeriod || 50,
-                sl_atr_mult: (strat.params.stopLossPct || 2.0) / 2.0,
-                tp_atr_mult: (strat.params.takeProfitPct || 4.0) / 2.0
+                ema_fast: p.fastPeriod || 20,
+                ema_slow: p.slowPeriod || 50,
+                sl_pct: Number.isFinite(Number(p.stopLossPct)) ? Number(p.stopLossPct) : 2.0,
+                tp_pct: Number.isFinite(Number(p.takeProfitPct)) ? Number(p.takeProfitPct) : 4.0,
+                use_trailing: !!p.useTrailing,
+                trailing_pct: Number.isFinite(Number(p.trailingPct)) ? Number(p.trailingPct) : 1.5,
+                disable_atr_filter: true
             };
-        } else if (strat.id === 'btc_vcp') {
+        } else if (stId === 'btc_vcp' || stId === 'vcp_squeeze') {
             rustStratName = 'BTC_VCP_SQUEEZE';
             params = {
-                ema_trend: strat.params.emaPeriod || 200,
-                bb_period: strat.params.bbPeriod || 20,
-                bb_mult: strat.params.bbMult || 2.0,
+                ema_trend: p.emaPeriod || 200,
+                bb_period: p.bbPeriod || 20,
+                bb_mult: p.bbMult || 2.0,
                 bbw_threshold: 0.045,
-                donchian_period: strat.params.donchianPeriod || 24,
-                atr_period: strat.params.atrPeriod || 14,
-                sl_atr_mult: strat.params.stopLossAtr || 1.25,
-                tp_atr_mult: strat.params.takeProfitAtr || 3.0
+                donchian_period: p.donchianPeriod || 24,
+                sl_atr_mult: p.stopLossAtr || 1.25,
+                tp_atr_mult: p.takeProfitAtr || 3.0,
+                use_trailing: !!p.useTrailing,
+                trailing_pct: Number.isFinite(Number(p.trailingPct)) ? Number(p.trailingPct) : undefined
             };
-        } else if (strat.id === 'gold_ao') {
+        } else if (stId === 'gold_ao') {
             rustStratName = 'GOLD_AO_BREAKOUT';
             params = {
-                donchian_period: strat.params.donchianPeriod || 24,
-                sl_atr_mult: strat.params.stopLossAtr || 1.5,
-                tp_atr_mult: strat.params.takeProfitAtr || 2.5
+                donchian_period: p.donchianPeriod || 24,
+                sl_atr_mult: p.stopLossAtr || 1.5,
+                tp_atr_mult: p.takeProfitAtr || 2.5,
+                use_trailing: !!p.useTrailing,
+                trailing_pct: Number.isFinite(Number(p.trailingPct)) ? Number(p.trailingPct) : undefined
             };
-        } else if (strat.id === 'eurusd_vcp') {
+        } else if (stId === 'eurusd_vcp') {
             rustStratName = 'EURUSD_VCP_BREAKOUT';
             params = {
-                donchian_period: strat.params.donchianPeriod || 10,
-                vcp_threshold: strat.params.squeezeRatioMax || 2.5,
-                sl_atr_mult: strat.params.stopLossAtr || 1.0,
-                tp_atr_mult: strat.params.takeProfitAtr || 3.0
+                donchian_period: p.donchianPeriod || 10,
+                vcp_threshold: p.squeezeRatioMax || 2.5,
+                sl_atr_mult: p.stopLossAtr || 1.0,
+                tp_atr_mult: p.takeProfitAtr || 3.0,
+                use_trailing: !!p.useTrailing,
+                trailing_pct: Number.isFinite(Number(p.trailingPct)) ? Number(p.trailingPct) : undefined
             };
-        } else if (strat.isCustom && strat.rules) {
+        } else if (strat && strat.isPine && strat.pineCode) {
+            rustStratName = 'CUSTOM_RULES';
+            params = {
+                custom_script: strat.pineCode,
+                sl_atr_mult: Number.isFinite(Number(p.stopLossAtr)) ? Number(p.stopLossAtr) : 1.5,
+                tp_atr_mult: Number.isFinite(Number(p.takeProfitAtr)) ? Number(p.takeProfitAtr) : 2.5
+            };
+        } else if (strat && strat.isCustom && strat.rules) {
             rustStratName = 'CUSTOM_RULES';
             params = { custom_rules: strat.rules };
         }
 
         if (!rustStratName) return null;
 
+        const initCap = (props && Number.isFinite(Number(props.initialCapital)) && Number(props.initialCapital) > 0)
+            ? Number(props.initialCapital) : 10000;
+        const spreadVal = (props && Number.isFinite(Number(props.spread)) && Number(props.spread) >= 0)
+            ? Number(props.spread) : 0;
+        const slipTicks = (props && props.slippageTicks !== undefined && Number.isFinite(Number(props.slippageTicks)) && Number(props.slippageTicks) >= 0)
+            ? Number(props.slippageTicks) : 1;
+        const commVal = (props && props.commissionPct !== undefined && Number.isFinite(Number(props.commissionPct)) && Number(props.commissionPct) >= 0)
+            ? Number(props.commissionPct) : 0.06;
+        const orderVal = (props && props.orderValue !== undefined && Number.isFinite(Number(props.orderValue)) && Number(props.orderValue) > 0)
+            ? Number(props.orderValue) : 10;
+
         return {
             strategy: rustStratName,
-            initial_balance: props.initialCapital || 10000,
+            initial_balance: initCap,
             spread: {
                 spread_type: 'points',
-                value: props.spread || 0
+                value: spreadVal
             },
             slippage: {
                 slippage_type: 'percent',
-                value: (props.slippageTicks || 1) * 0.01
+                value: slipTicks * 0.01
             },
             commission: {
                 commission_type: 'percent',
-                value: props.commissionPct || 0.06
+                value: commVal
             },
             sizing: {
-                mode: props.orderType === 'percent' ? 'percent_of_equity' : 'fixed_amount',
-                value: props.orderValue || 10
+                mode: (props && props.orderType === 'fixed') ? 'fixed_amount' : 'percent_of_equity',
+                value: orderVal
             },
-            allow_short: props.direction !== 'long',
+            allow_long: !props || props.direction !== 'short',
+            allow_short: !props || props.direction !== 'long',
             max_open_positions: 1,
             params: params
         };
     }
 
     procesarResultadoRust(rustResult, strat, candles, curSym = 'BTC-USD', isCsv = false) {
-        const trades = (rustResult.trades || []).map(t => ({
-            id: t.id,
-            type: t.direction,
-            signal: strat.name,
-            entryTime: t.entry_time,
-            entryPrice: t.entry_price,
-            exitTime: t.exit_time,
-            exitPrice: t.exit_price,
-            exitReason: t.exit_reason,
-            contracts: t.qty,
-            sizeUSD: t.qty * t.entry_price,
-            commission: t.commission,
-            grossPnL: t.gross_pnl,
-            pnl: t.net_pnl,
-            returnPct: t.pnl_pct,
-            cumulativeBalance: t.balance_after,
-            drawdownPct: 0
-        }));
+        const initCap = this.executionProps.initialCapital || 10000;
+        let peakBal = initCap;
+        const trades = (rustResult.trades || []).map((t, idx) => {
+            const bal = Number.isFinite(t.balance_after) ? t.balance_after : initCap;
+            if (bal > peakBal) peakBal = bal;
+            const ddPct = peakBal > 0 ? Math.max(0, ((peakBal - bal) / peakBal) * 100) : 0;
+            return {
+                id: t.id || (idx + 1),
+                symbol: curSym,
+                type: String(t.direction || 'LONG').toUpperCase(),
+                signal: (strat && strat.name) || 'Estrategia Rust',
+                entryTime: t.entry_time,
+                entryPrice: t.entry_price,
+                exitTime: t.exit_time,
+                exitPrice: t.exit_price,
+                exitReason: t.exit_reason,
+                contracts: t.qty,
+                sizeUSD: (t.qty || 0) * (t.entry_price || 0),
+                commission: t.commission || 0,
+                grossPnL: t.gross_pnl || 0,
+                pnl: t.net_pnl || 0,
+                returnPct: t.pnl_pct || 0,
+                cumulativeBalance: bal,
+                drawdownPct: ddPct
+            };
+        });
 
-        const grossProfit = trades.filter(t => t.pnl > 0).reduce((acc, t) => acc + t.pnl, 0);
-        const grossLoss = Math.abs(trades.filter(t => t.pnl < 0).reduce((acc, t) => acc + t.pnl, 0));
-        const totalTrades = rustResult.metrics.total_trades || trades.length || 0;
-        const winningTrades = rustResult.metrics.win_trades || trades.filter(t => t.pnl > 0).length || 0;
-        const losingTrades = rustResult.metrics.loss_trades || trades.filter(t => t.pnl < 0).length || 0;
-        const netProfit = rustResult.metrics.net_profit !== undefined ? rustResult.metrics.net_profit : (grossProfit - grossLoss);
-        const maxDDUSD = rustResult.metrics.max_drawdown || 0;
-        const avgWin = rustResult.metrics.avg_win || (winningTrades > 0 ? grossProfit / winningTrades : 0);
-        const avgLoss = rustResult.metrics.avg_loss || (losingTrades > 0 ? grossLoss / losingTrades : 0);
+        const eqCurve = Array.isArray(rustResult.equity_curve) ? rustResult.equity_curve : [];
+        const rm = rustResult.metrics || {};
+        const norm = (typeof window !== 'undefined' && window.BacktestAnalytics)
+            ? window.BacktestAnalytics.normalizeMetrics({
+                initialCapital: initCap,
+                netProfit: rm.net_profit,
+                returnPct: rm.return_pct,
+                profitFactor: rm.profit_factor,
+                winRate: rm.win_rate,
+                maxDrawdownUSD: rm.max_drawdown,
+                maxDrawdownPct: rm.max_drawdown_pct,
+                sharpe: rm.sharpe_ratio,
+                sortino: rm.sortino_ratio,
+                totalTrades: rm.total_trades,
+                winningTrades: rm.win_trades,
+                losingTrades: rm.loss_trades,
+                avgTrade: rm.avg_trade,
+                avgWin: rm.avg_win,
+                avgLoss: rm.avg_loss,
+                maxLossStreak: rm.max_consecutive_losses
+            }, trades, initCap, eqCurve)
+            : this.calcularMetricas(trades, initCap, initCap + (rm.net_profit || 0), rm.max_drawdown || 0, rm.max_drawdown_pct || 0);
+
+        const oosReport = (this.oosSplitPct > 0 && typeof window !== 'undefined' && window.BacktestAnalytics)
+            ? window.BacktestAnalytics.computeInSampleOutOfSampleSplit(trades, candles, initCap, this.oosSplitPct)
+            : null;
 
         this.lastBacktestResult = {
             strategy: strat,
             trades,
-            metrics: {
-                netProfit: netProfit,
-                returnPct: rustResult.metrics.return_pct || 0,
-                profitFactor: rustResult.metrics.profit_factor !== undefined ? rustResult.metrics.profit_factor : (grossLoss > 0 ? grossProfit / grossLoss : (grossProfit > 0 ? 99.99 : 0)),
-                winRate: rustResult.metrics.win_rate || (totalTrades > 0 ? (winningTrades / totalTrades) * 100 : 0),
-                maxDrawdownUSD: maxDDUSD,
-                maxDrawdownPct: rustResult.metrics.max_drawdown_pct || 0,
-                maxDrawdown: maxDDUSD,
-                sharpe: rustResult.metrics.sharpe_ratio || 0,
-                sortino: rustResult.metrics.sortino_ratio || 0,
-                sharpeRatio: rustResult.metrics.sharpe_ratio || 0,
-                sortinoRatio: rustResult.metrics.sortino_ratio || 0,
-                totalTrades: totalTrades,
-                winningTrades: winningTrades,
-                losingTrades: losingTrades,
-                winTrades: winningTrades,
-                lossTrades: losingTrades,
-                grossProfit: grossProfit,
-                grossLoss: grossLoss,
-                avgTrade: rustResult.metrics.avg_trade || (totalTrades > 0 ? netProfit / totalTrades : 0),
-                avgWin: avgWin,
-                avgLoss: avgLoss,
-                riskReward: avgLoss > 0 ? (avgWin / avgLoss) : 0,
-                riskRewardRatio: avgLoss > 0 ? (avgWin / avgLoss) : 0,
-                recoveryFactor: maxDDUSD > 0 ? (netProfit / maxDDUSD) : (netProfit > 0 ? 99.99 : 0),
-                totalCommission: trades.reduce((acc, t) => acc + (t.commission || 0), 0)
-            },
+            metrics: norm,
+            candles: candles,
             candlesCount: candles.length,
-            rustEquityCurve: rustResult.equity_curve || [],
+            rustEquityCurve: eqCurve,
+            equityCurve: eqCurve,
+            oosReport,
             isMultiAsset: false,
             symbol: curSym,
             isCsv: isCsv
@@ -1194,6 +1601,30 @@ class StrategyTester {
             this.garantizarChartsCurvaCapital();
         }
         this.actualizarMarcadoresEnGrafico();
+        if (this.dom.tradesCountBadge) {
+            this.dom.tradesCountBadge.innerText = `${trades.length} Operaciones`;
+        }
+    }
+
+    _getTauriInvoke() {
+        if (typeof window === 'undefined' || !window.__TAURI__) return null;
+        if (window.__TAURI__.core && typeof window.__TAURI__.core.invoke === 'function') {
+            return window.__TAURI__.core.invoke;
+        }
+        return typeof window.__TAURI__.invoke === 'function' ? window.__TAURI__.invoke : null;
+    }
+
+    normalizarClaveBotMT5(raw) {
+        if (!raw) return '';
+        let s = String(raw).trim();
+        const leaf = s.split(/[\\/]/).pop() || s;
+        s = leaf
+            .replace(/\.(ex5|mq5|json|txt)$/i, '')
+            .replace(/🤖|🏛️|🌲|⚡/g, '')
+            .replace(/\[mt5\]/gi, '')
+            .toLowerCase()
+            .replace(/[^a-z0-9]/g, '');
+        return s;
     }
 
     simularTradesParaVelas(candles, strat, symbol = 'BTC-USD', initialCapital = 10000) {
@@ -1261,6 +1692,17 @@ class StrategyTester {
             seriesA = gann;
             seriesB = don.upper;
             seriesC = { atr, donLower: don.lower };
+        } else {
+            // Estrategias institucionales multi-activo, portafolios cuantitativos (v21/v22) o bots personalizados
+            const donPeriod = (strat.params && (strat.params.donchianPeriod || strat.params.entryPeriod || strat.params.bbPeriod)) || 20;
+            const don = ind.calcularDonchian ? ind.calcularDonchian(candles, donPeriod) : { upper: [], lower: [] };
+            const donExit = ind.calcularDonchian ? ind.calcularDonchian(candles, (strat.params && strat.params.exitPeriod) || 10) : { upper: [], lower: [] };
+            const atr = ind.calcularATR ? ind.calcularATR(candles, (strat.params && strat.params.atrPeriod) || 14) : [];
+            const fastEma = ind.calcularEMA ? ind.calcularEMA(candles, (strat.params && strat.params.fastPeriod) || 12) : [];
+            const slowEma = ind.calcularEMA ? ind.calcularEMA(candles, (strat.params && strat.params.slowPeriod) || 26) : [];
+            seriesA = don.upper;
+            seriesB = don.lower;
+            seriesC = { exitUpper: donExit.upper, exitLower: donExit.lower, atr, fastEma, slowEma };
         }
 
         // Indexar por tiempo para búsqueda O(1)
@@ -1268,13 +1710,56 @@ class StrategyTester {
         const mapB = new Map(Array.isArray(seriesB) ? seriesB.map(p => [p.time, p.value]) : []);
         const mapC = new Map(Array.isArray(seriesC) ? seriesC.map(p => [p.time, p.value]) : []);
         const mapATR = (seriesC && seriesC.atr && Array.isArray(seriesC.atr)) ? new Map(seriesC.atr.map(p => [p.time, p.value])) : null;
+        const mapFastEma = (seriesC && seriesC.fastEma && Array.isArray(seriesC.fastEma)) ? new Map(seriesC.fastEma.map(p => [p.time, p.value])) : null;
+        const mapSlowEma = (seriesC && seriesC.slowEma && Array.isArray(seriesC.slowEma)) ? new Map(seriesC.slowEma.map(p => [p.time, p.value])) : null;
+        const mapDonUpper = (seriesC && seriesC.donUpper && Array.isArray(seriesC.donUpper)) ? new Map(seriesC.donUpper.map(p => [p.time, p.value])) : null;
+        const mapBbLower = (seriesC && seriesC.bbLower && Array.isArray(seriesC.bbLower)) ? new Map(seriesC.bbLower.map(p => [p.time, p.value])) : null;
+        const mapBbBasis = (seriesC && seriesC.bbBasis && Array.isArray(seriesC.bbBasis)) ? new Map(seriesC.bbBasis.map(p => [p.time, p.value])) : null;
         const mapExitUpper = (seriesC && seriesC.exitUpper && Array.isArray(seriesC.exitUpper)) ? new Map(seriesC.exitUpper.map(p => [p.time, p.value])) : null;
         const mapExitLower = (seriesC && seriesC.exitLower && Array.isArray(seriesC.exitLower)) ? new Map(seriesC.exitLower.map(p => [p.time, p.value])) : null;
+        let mapAO = null;
+        if (stType === 'gold_ao' && Array.isArray(candles) && candles.length >= 34) {
+            mapAO = new Map();
+            let sum5 = 0;
+            let sum34 = 0;
+            const med = candles.map(cd => ((Number(cd.high) || 0) + (Number(cd.low) || 0)) / 2);
+            for (let k = 0; k < candles.length; k++) {
+                sum5 += med[k];
+                sum34 += med[k];
+                if (k >= 5) sum5 -= med[k - 5];
+                if (k >= 34) sum34 -= med[k - 34];
+                if (k >= 33) mapAO.set(candles[k].time, (sum5 / 5) - (sum34 / 34));
+            }
+        }
+        const equityCurve = [];
         let pendingOrder = null;
 
-        const slippagePct = (props.slippageTicks * 0.0001); // aproximación
+        const slippagePct = ((props.slippageTicks || 0) * 0.0001);
         const halfSpread = (props.spread || 0) / 2;
-        const commPct = (props.commissionPct / 100);
+        const commPct = ((props.commissionPct || 0) / 100);
+        const recordBarEquity = (barCandle) => {
+            let unrealized = 0;
+            if (posicionActual) {
+                const diff = posicionActual.type === 'LONG'
+                    ? (barCandle.close - posicionActual.entryPrice)
+                    : (posicionActual.entryPrice - barCandle.close);
+                unrealized = diff * posicionActual.contracts;
+            }
+            const curEq = capital + unrealized;
+            if (curEq > peakCapital) peakCapital = curEq;
+            const curDD = Math.max(0, peakCapital - curEq);
+            const curDDPct = peakCapital > 0 ? (curDD / peakCapital) * 100 : 0;
+            if (curDD > maxDrawdownUSD) maxDrawdownUSD = curDD;
+            if (curDDPct > maxDrawdownPct) maxDrawdownPct = curDDPct;
+            equityCurve.push({
+                time: barCandle.time,
+                balance: capital,
+                equity: curEq,
+                drawdown_pct: curDDPct
+            });
+        };
+        if (candles.length > 0) recordBarEquity(candles[0]);
+        if (candles.length > 1) recordBarEquity(candles[1]);
 
         // Bucle cronológico de velas
         for (let i = 2; i < candles.length; i++) {
@@ -1283,31 +1768,47 @@ class StrategyTester {
             const t = c.time;
             const prevT = prevC.time;
 
-            // 1. Evaluar salida de posición existente si la hay
-            if (posicionActual) {
+            // 1. Evaluar salida de posición existente si la hay (solo a partir de i > entryIndex)
+            if (posicionActual && i > posicionActual.entryIndex) {
                 let cerrar = false;
                 let exitReason = '';
                 let exitPrice = c.close;
 
                 // Salida por Stop Loss o Take Profit Intrabar (con protección de gap en apertura)
                 if (posicionActual.type === 'LONG') {
-                    if (posicionActual.stopLoss && c.low <= posicionActual.stopLoss) {
+                    if (posicionActual.takeProfit && c.open >= posicionActual.takeProfit) {
                         cerrar = true;
-                        exitPrice = c.open < posicionActual.stopLoss ? c.open : posicionActual.stopLoss;
+                        exitPrice = c.open;
+                        exitReason = 'Take Profit';
+                    } else if (posicionActual.stopLoss && c.open <= posicionActual.stopLoss) {
+                        cerrar = true;
+                        exitPrice = c.open;
+                        exitReason = 'Stop Loss';
+                    } else if (posicionActual.stopLoss && c.low <= posicionActual.stopLoss) {
+                        cerrar = true;
+                        exitPrice = posicionActual.stopLoss;
                         exitReason = 'Stop Loss';
                     } else if (posicionActual.takeProfit && c.high >= posicionActual.takeProfit) {
                         cerrar = true;
-                        exitPrice = c.open > posicionActual.takeProfit ? c.open : posicionActual.takeProfit;
+                        exitPrice = posicionActual.takeProfit;
                         exitReason = 'Take Profit';
                     }
                 } else if (posicionActual.type === 'SHORT') {
-                    if (posicionActual.stopLoss && c.high >= posicionActual.stopLoss) {
+                    if (posicionActual.takeProfit && c.open <= posicionActual.takeProfit) {
                         cerrar = true;
-                        exitPrice = c.open > posicionActual.stopLoss ? c.open : posicionActual.stopLoss;
+                        exitPrice = c.open;
+                        exitReason = 'Take Profit';
+                    } else if (posicionActual.stopLoss && c.open >= posicionActual.stopLoss) {
+                        cerrar = true;
+                        exitPrice = c.open;
+                        exitReason = 'Stop Loss';
+                    } else if (posicionActual.stopLoss && c.high >= posicionActual.stopLoss) {
+                        cerrar = true;
+                        exitPrice = posicionActual.stopLoss;
                         exitReason = 'Stop Loss';
                     } else if (posicionActual.takeProfit && c.low <= posicionActual.takeProfit) {
                         cerrar = true;
-                        exitPrice = c.open < posicionActual.takeProfit ? c.open : posicionActual.takeProfit;
+                        exitPrice = posicionActual.takeProfit;
                         exitReason = 'Take Profit';
                     }
                 }
@@ -1385,11 +1886,27 @@ class StrategyTester {
                         grossPnL: grossPnL,
                         pnl: netPnL,
                         returnPct: returnPct,
+                        stopLoss: posicionActual.stopLoss,
+                        takeProfit: posicionActual.takeProfit,
                         cumulativeBalance: capital,
                         drawdownPct: currentDDPct
                     });
 
                     posicionActual = null;
+                    recordBarEquity(c);
+                    continue;
+                }
+
+                // Trailing Stop sin sesgo de anticipación (se ajusta tras evaluar SL/TP intrabar)
+                const trPct = Number(strat && strat.params && strat.params.trailingPct);
+                if (strat && strat.params && strat.params.useTrailing && Number.isFinite(trPct) && trPct > 0) {
+                    if (posicionActual.type === 'LONG') {
+                        const cand = Math.max(0.00001, c.high * (1 - trPct / 100));
+                        posicionActual.stopLoss = posicionActual.stopLoss ? Math.max(posicionActual.stopLoss, cand) : cand;
+                    } else {
+                        const cand = c.low * (1 + trPct / 100);
+                        posicionActual.stopLoss = posicionActual.stopLoss ? Math.min(posicionActual.stopLoss, cand) : cand;
+                    }
                 }
             }
 
@@ -1407,7 +1924,7 @@ class StrategyTester {
                             let sizeUSD = props.orderType === 'percent' 
                                 ? (capital * (props.orderValue / 100))
                                 : Math.min(props.orderValue, capital);
-                            if (sizeUSD < 10) sizeUSD = 10;
+                            sizeUSD = Math.min(capital, Math.max(10, sizeUSD));
                             const contracts = sizeUSD / execPrice;
 
                             posicionActual = {
@@ -1457,7 +1974,7 @@ class StrategyTester {
 
                                 if (wasAtHighs) {
                                     const swingHigh = recentHigh;
-                                    const atrVal = (mapATR && mapATR.get(t)) ? mapATR.get(t) : (c.high - c.low);
+                                    const atrVal = (mapATR && (mapATR.get(prevT) || mapATR.get(t))) ? (mapATR.get(prevT) || mapATR.get(t)) : (c.high - c.low);
                                     const slDistance = atrVal * ((strat.params && strat.params.atrStopMult) || 1.5);
                                     const slLevel = swingHigh - slDistance;
 
@@ -1471,6 +1988,7 @@ class StrategyTester {
                             }
                         }
                     }
+                    recordBarEquity(c);
                     continue; // Siguiente barra para gold_rush
                 }
 
@@ -1538,11 +2056,86 @@ class StrategyTester {
                     }
                 }
                 else if (stType === 'btc_vcp' || stType === 'vcp_squeeze') {
-                    const donUpper = (seriesC && seriesC.donUpper ? seriesC.donUpper.find(p => p.time === prevT) : null);
-                    const upVal = donUpper ? donUpper.value : mapA.get(prevT);
+                    const upVal = (mapDonUpper && mapDonUpper.get(prevT)) !== undefined ? mapDonUpper.get(prevT) : mapA.get(prevT);
                     const emaTrend = mapB.get(t) || 0;
-                    if (upVal && c.close > upVal && c.close > emaTrend) {
+                    const bbwLimit = (strat.params && strat.params.bbwThreshold) || 0.045;
+                    let recentSqueeze = !mapBbLower || !mapBbBasis;
+                    if (!recentSqueeze) {
+                        for (let k = 0; k <= 3 && (i - k) >= 0; k++) {
+                            const tk = candles[i - k].time;
+                            const bu = mapA.get(tk);
+                            const bl = mapBbLower.get(tk);
+                            const bm = mapBbBasis.get(tk);
+                            if (bu !== undefined && bl !== undefined && bm && bm > 0 && ((bu - bl) / bm) < bbwLimit) {
+                                recentSqueeze = true;
+                                break;
+                            }
+                        }
+                    }
+                    if (recentSqueeze && upVal && c.close > upVal && c.close > emaTrend) {
                         entrarLong = true; signalName = 'Ruptura VCP Squeeze';
+                    }
+                }
+                else if (stType === 'gold_ao') {
+                    const upper = mapA.get(prevT);
+                    const lower = mapB.get(prevT);
+                    const aoCurr = mapAO ? mapAO.get(t) : undefined;
+                    const aoPrev = mapAO ? mapAO.get(prevT) : undefined;
+                    const aoPrev2 = (mapAO && i >= 2) ? mapAO.get(candles[i - 2].time) : undefined;
+                    const bullCross = (aoCurr !== undefined && aoPrev !== undefined)
+                        ? ((aoPrev <= 0 && aoCurr > 0) || (aoCurr > 0 && aoPrev2 !== undefined && aoPrev2 <= 0))
+                        : (c.close > prevC.close);
+                    const bearCross = (aoCurr !== undefined && aoPrev !== undefined)
+                        ? ((aoPrev >= 0 && aoCurr < 0) || (aoCurr < 0 && aoPrev2 !== undefined && aoPrev2 >= 0))
+                        : (c.close < prevC.close);
+                    if (upper && c.close > upper && bullCross) {
+                        entrarLong = true; signalName = 'Gold AO Donchian Breakout (Long)';
+                    } else if (lower && c.close < lower && bearCross) {
+                        entrarShort = true; signalName = 'Gold AO Donchian Breakout (Short)';
+                    }
+                }
+                else if (stType === 'eurusd_vcp') {
+                    const upper = mapA.get(prevT);
+                    const lower = mapB.get(prevT);
+                    const vcpLimit = (strat.params && strat.params.squeezeRatioMax) || 2.5;
+                    let contracted = !mapATR;
+                    if (!contracted) {
+                        for (let k = 1; k <= 4 && (i - k) >= 0; k++) {
+                            const tk = candles[i - k].time;
+                            const dh = mapA.get(tk);
+                            const dl = mapB.get(tk);
+                            const av = mapATR.get(tk);
+                            if (dh !== undefined && dl !== undefined && av && av > 1e-9 && ((dh - dl) / av) < vcpLimit) {
+                                contracted = true;
+                                break;
+                            }
+                        }
+                    }
+                    if (contracted && upper && c.close > upper) {
+                        entrarLong = true; signalName = 'EURUSD VCP Breakout (Long)';
+                    } else if (contracted && lower && c.close < lower) {
+                        entrarShort = true; signalName = 'EURUSD VCP Breakout (Short)';
+                    }
+                }
+                else {
+                    // Portafolios Cuantitativos (v21/v22), Multi-Asset Champion y Bots Personalizados
+                    const upper = mapA.get(prevT);
+                    const lower = mapB.get(prevT);
+                    const fastEma = mapFastEma ? mapFastEma.get(t) : null;
+                    const slowEma = mapSlowEma ? mapSlowEma.get(t) : null;
+                    const prevFast = mapFastEma ? mapFastEma.get(prevT) : null;
+                    const prevSlow = mapSlowEma ? mapSlowEma.get(prevT) : null;
+
+                    if (upper && c.close > upper && c.close > prevC.close) {
+                        entrarLong = true; signalName = `Breakout Quant (${strat.name || stType})`;
+                    } else if (lower && c.close < lower && c.close < prevC.close) {
+                        entrarShort = true; signalName = `Breakdown Quant (${strat.name || stType})`;
+                    } else if (fastEma !== null && slowEma !== null && prevFast !== null && prevSlow !== null) {
+                        if (prevFast <= prevSlow && fastEma > slowEma) {
+                            entrarLong = true; signalName = `Impulso Quant Alcista (${strat.name || stType})`;
+                        } else if (prevFast >= prevSlow && fastEma < slowEma) {
+                            entrarShort = true; signalName = `Impulso Quant Bajista (${strat.name || stType})`;
+                        }
                     }
                 }
 
@@ -1565,15 +2158,21 @@ class StrategyTester {
                         ? (capital * (props.orderValue / 100))
                         : Math.min(props.orderValue, capital);
 
-                    if (sizeUSD < 10) sizeUSD = 10;
+                    sizeUSD = Math.min(capital, Math.max(10, sizeUSD));
                     const contracts = sizeUSD / entryPrice;
 
-                    // Cálculo de SL y TP
+                    // Cálculo de SL y TP (soporta múltiplos ATR institucionales o porcentajes)
+                    const curAtr = (mapATR && (mapATR.get(t) || mapATR.get(prevT))) || 0;
+                    const slAtrMult = strat.params && (strat.params.slAtrMult || strat.params.stopLossAtr || strat.params.atrStopMult);
+                    const tpAtrMult = strat.params && (strat.params.tpAtrMult || strat.params.takeProfitAtr);
                     const slPct = ((strat.params && strat.params.stopLossPct) || (strat.params && strat.params.slPct) || 2.0) / 100;
                     const tpPct = ((strat.params && strat.params.takeProfitPct) || (strat.params && strat.params.tpPct) || 4.0) / 100;
 
-                    const stopLoss = type === 'LONG' ? entryPrice * (1 - slPct) : entryPrice * (1 + slPct);
-                    const takeProfit = type === 'LONG' ? entryPrice * (1 + tpPct) : entryPrice * (1 - tpPct);
+                    const slDist = (curAtr > 0 && slAtrMult) ? (curAtr * slAtrMult) : (entryPrice * slPct);
+                    const tpDist = (curAtr > 0 && tpAtrMult) ? (curAtr * tpAtrMult) : (entryPrice * tpPct);
+
+                    const stopLoss = type === 'LONG' ? Math.max(0.00001, entryPrice - slDist) : (entryPrice + slDist);
+                    const takeProfit = type === 'LONG' ? (entryPrice + tpDist) : Math.max(0.00001, entryPrice - tpDist);
 
                     posicionActual = {
                         type,
@@ -1588,6 +2187,7 @@ class StrategyTester {
                     };
                 }
             }
+            recordBarEquity(c);
         }
 
         // Liquidar cualquier posición aún abierta en la última barra para evitar operaciones huérfanas
@@ -1626,31 +2226,52 @@ class StrategyTester {
                 grossPnL: grossPnL,
                 pnl: netPnL,
                 returnPct: posicionActual.sizeUSD > 0 ? (netPnL / posicionActual.sizeUSD) * 100 : 0,
+                stopLoss: posicionActual.stopLoss,
+                takeProfit: posicionActual.takeProfit,
                 cumulativeBalance: capital,
                 drawdownPct: currentDDPct
             });
             posicionActual = null;
+            if (equityCurve.length > 0) {
+                equityCurve[equityCurve.length - 1] = {
+                    time: lastC.time,
+                    balance: capital,
+                    equity: capital,
+                    drawdown_pct: currentDDPct
+                };
+            }
         }
 
         return {
             trades,
             finalCapital: capital,
             maxDrawdownUSD,
-            maxDrawdownPct
+            maxDrawdownPct,
+            equityCurve
         };
     }
 
     ejecutarBacktestJS(candles, strat, symbol = null, isCsv = false) {
         const curSym = symbol || (this.dom.selectSymbol ? this.dom.selectSymbol.value : null) || window.currentSymbol || 'BTC-USD';
         const props = this.executionProps;
-        const sim = this.simularTradesParaVelas(candles, strat, curSym, props.initialCapital);
-        const metricas = this.calcularMetricas(sim.trades, props.initialCapital, sim.finalCapital, sim.maxDrawdownUSD, sim.maxDrawdownPct);
+        const isPineFallback = !!(strat && strat.isPine);
+        const sim = isPineFallback
+            ? { trades: [], finalCapital: props.initialCapital, maxDrawdownUSD: 0, maxDrawdownPct: 0, equityCurve: [] }
+            : this.simularTradesParaVelas(candles, strat, curSym, props.initialCapital);
+        const metricas = this.calcularMetricas(sim.trades, props.initialCapital, sim.finalCapital, sim.maxDrawdownUSD, sim.maxDrawdownPct, sim.equityCurve);
+        const oosReport = (this.oosSplitPct > 0 && typeof window !== 'undefined' && window.BacktestAnalytics)
+            ? window.BacktestAnalytics.computeInSampleOutOfSampleSplit(sim.trades, candles, props.initialCapital, this.oosSplitPct)
+            : null;
 
         this.lastBacktestResult = {
             strategy: strat,
             trades: sim.trades,
             metrics: metricas,
+            equityCurve: sim.equityCurve,
+            candles: candles,
             candlesCount: candles.length,
+            oosReport,
+            pineDesktopNotice: isPineFallback,
             isMultiAsset: false,
             symbol: curSym,
             isCsv: isCsv
@@ -1668,7 +2289,7 @@ class StrategyTester {
 
         // Actualizar badge de contador
         if (this.dom.tradesCountBadge) {
-            this.dom.tradesCountBadge.innerText = sim.trades.length;
+            this.dom.tradesCountBadge.innerText = `${sim.trades.length} Operaciones`;
         }
 
         console.log(`✅ Backtest completado: ${sim.trades.length} operaciones calculadas para ${curSym}. Ganancia Neta: $${metricas.netProfit.toFixed(2)} (${metricas.returnPct.toFixed(2)}%).`);
@@ -1676,20 +2297,23 @@ class StrategyTester {
 
     procesarResultadosExternos(trades, metrics) {
         if (!trades || !Array.isArray(trades)) return;
-        
-        const initialCap = this.properties.initialCapital || 10000;
+
+        const initialCap = (this.executionProps && this.executionProps.initialCapital) || 10000;
         let finalCap = initialCap;
         if (trades.length > 0) {
             const lastTrade = trades[trades.length - 1];
-            finalCap = lastTrade.balanceAfter !== undefined ? lastTrade.balanceAfter : (initialCap + trades.reduce((acc, t) => acc + (t.netPnL || 0), 0));
+            finalCap = lastTrade.balanceAfter !== undefined ? lastTrade.balanceAfter : (initialCap + trades.reduce((acc, t) => acc + (t.netPnL || t.pnl || 0), 0));
         }
-        
-        const metricasCalculadas = metrics || this.calcularMetricas(trades, initialCap, finalCap, 0, 0);
+
+        const rawMetrics = metrics || this.calcularMetricas(trades, initialCap, finalCap, 0, 0);
+        const normalized = (typeof window !== 'undefined' && window.BacktestAnalytics)
+            ? window.BacktestAnalytics.normalizeMetrics(rawMetrics, trades, initialCap, null)
+            : rawMetrics;
 
         this.lastBacktestResult = {
             strategy: { name: "Estrategia QuantEngine Pro", id: "PYTHON_QUANTENGINE" },
             trades: trades,
-            metrics: metricasCalculadas,
+            metrics: normalized,
             candlesCount: this.currentCandles ? this.currentCandles.length : 0
         };
 
@@ -1701,20 +2325,30 @@ class StrategyTester {
         this.actualizarMarcadoresEnGrafico();
 
         if (this.dom.tradesCountBadge) {
-            this.dom.tradesCountBadge.innerText = trades.length;
+            this.dom.tradesCountBadge.innerText = `${trades.length} Operaciones`;
         }
     }
 
-    calcularMetricas(trades, initialCapital, finalCapital, maxDDUSD, maxDDPct) {
+    calcularMetricas(trades, initialCapital, finalCapital, maxDDUSD, maxDDPct, equityCurve = null) {
+        if (typeof window !== 'undefined' && window.BacktestAnalytics) {
+            return window.BacktestAnalytics.normalizeMetrics({
+                initialCapital,
+                finalCapital,
+                netProfit: finalCapital - initialCapital,
+                maxDrawdownUSD: maxDDUSD,
+                maxDrawdownPct: maxDDPct
+            }, trades, initialCapital, equityCurve);
+        }
         const totalTrades = trades.length;
         if (totalTrades === 0) {
             return {
                 netProfit: 0, returnPct: 0, initialCapital, finalCapital,
                 profitFactor: 0, winRate: 0, totalTrades: 0,
-                winningTrades: 0, losingTrades: 0, grossProfit: 0, grossLoss: 0,
-                maxDrawdownUSD: 0, maxDrawdownPct: 0,
-                avgTrade: 0, avgWin: 0, avgLoss: 0, riskReward: 0,
-                sharpe: 0, sortino: 0, recoveryFactor: 0,
+                winningTrades: 0, losingTrades: 0, winTrades: 0, lossTrades: 0,
+                grossProfit: 0, grossLoss: 0,
+                maxDrawdownUSD: 0, maxDrawdownPct: 0, maxDrawdown: 0,
+                avgTrade: 0, expectancy: 0, avgWin: 0, avgLoss: 0, riskReward: 0, riskRewardRatio: 0,
+                sharpe: 0, sortino: 0, sharpeRatio: 0, sortinoRatio: 0, recoveryFactor: 0,
                 maxWinStreak: 0, maxLossStreak: 0,
                 longTrades: 0, longWins: 0, longWinRate: 0, longPnL: 0,
                 shortTrades: 0, shortWins: 0, shortWinRate: 0, shortPnL: 0,
@@ -1787,25 +2421,42 @@ class StrategyTester {
             ? (returnsArray.reduce((a, b) => a + Math.pow(b - meanReturn, 2), 0) / (totalTrades - 1))
             : 0;
         const stdDev = Math.sqrt(variance);
+
+        let annualFactor = Math.sqrt(252);
+        if (totalTrades > 1 && trades[0]?.entryTime && trades[trades.length - 1]?.exitTime) {
+            let startT = trades[0].entryTime;
+            let endT = trades[trades.length - 1].exitTime;
+            if (typeof startT === 'string') startT = Date.parse(startT) / 1000;
+            if (typeof endT === 'string') endT = Date.parse(endT) / 1000;
+            const diffDays = Math.abs(Number(endT) - Number(startT)) / 86400;
+            if (diffDays > 0) {
+                const tradesPerYear = (totalTrades / diffDays) * 252;
+                if (tradesPerYear > 0) {
+                    annualFactor = Math.sqrt(tradesPerYear);
+                }
+            }
+        }
+
         const sharpe = (stdDev === 0 || !Number.isFinite(stdDev)) 
             ? (meanReturn > 0 ? 9.99 : 0) 
-            : (meanReturn / stdDev) * Math.sqrt(totalTrades);
+            : (meanReturn / stdDev) * annualFactor;
 
-        const downsideVariance = totalTrades > 0 
-            ? returnsArray.reduce((acc, r) => acc + Math.pow(Math.min(0, r), 2), 0) / totalTrades 
+        const downsideVariance = totalTrades > 1 
+            ? returnsArray.reduce((acc, r) => acc + Math.pow(Math.min(0, r), 2), 0) / (totalTrades - 1) 
             : 0;
         const downsideStdDev = Math.sqrt(downsideVariance);
         const sortino = (downsideStdDev === 0 || !Number.isFinite(downsideStdDev)) 
             ? (meanReturn > 0 ? 9.99 : 0) 
-            : (meanReturn / downsideStdDev) * Math.sqrt(totalTrades);
+            : (meanReturn / downsideStdDev) * annualFactor;
 
         return {
             netProfit, returnPct, initialCapital, finalCapital,
             profitFactor, winRate, totalTrades,
-            winningTrades, losingTrades, grossProfit, grossLoss,
-            maxDrawdownUSD: maxDDUSD, maxDrawdownPct: maxDDPct,
-            avgTrade, avgWin, avgLoss, riskReward,
-            sharpe, sortino, recoveryFactor,
+            winningTrades, losingTrades, winTrades: winningTrades, lossTrades: losingTrades,
+            grossProfit, grossLoss,
+            maxDrawdownUSD: maxDDUSD, maxDrawdownPct: maxDDPct, maxDrawdown: maxDDUSD,
+            avgTrade, expectancy: avgTrade, avgWin, avgLoss, riskReward, riskRewardRatio: riskReward,
+            sharpe, sortino, sharpeRatio: sharpe, sortinoRatio: sortino, recoveryFactor,
             maxWinStreak, maxLossStreak,
             longTrades, longWins, longWinRate: longTrades > 0 ? (longWins / longTrades) * 100 : 0, longPnL,
             shortTrades, shortWins, shortWinRate: shortTrades > 0 ? (shortWins / shortTrades) * 100 : 0, shortPnL,
@@ -1858,9 +2509,15 @@ class StrategyTester {
             const netSign = m.netProfit >= 0 ? '+' : '';
             const netClass = m.netProfit >= 0 ? 'pos' : 'neg';
             const pfColor = m.profitFactor >= 1.5 ? 'pos' : (m.profitFactor >= 1.0 ? '' : 'neg');
+            const pineNoticeBanner = (res && res.pineDesktopNotice)
+                ? `<div style="grid-column: 1 / -1; background: rgba(240, 185, 11, 0.12); border: 1px solid rgba(240, 185, 11, 0.4); border-radius: 6px; padding: 8px 12px; margin-bottom: 6px; font-size: 11px; color: #f0b90b;">
+                    🌲 Las estrategias <strong>Pine Script nativas</strong> se ejecutan mediante el compilador Rust en la aplicación Tauri Desktop.
+                   </div>`
+                : '';
 
             this.dom.summaryGrid.innerHTML = `
                 ${dataSourceBanner}
+                ${pineNoticeBanner}
                 <div class="tv-kpi-card accent-green">
                     <div class="tv-kpi-label">Ganancia Neta</div>
                     <div class="tv-kpi-value ${netClass}">${netSign}$${m.netProfit.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</div>
@@ -1966,6 +2623,86 @@ class StrategyTester {
                     <div class="metrics-row"><span class="m-label">PnL Neto Short:</span><span class="m-val ${m.shortPnL>=0?'pnl-pos':'pnl-neg'}">${m.shortPnL>=0?'+':''}$${m.shortPnL.toFixed(2)}</span></div>
                 </div>
 
+                ${(() => {
+                    const analytics = (typeof window !== 'undefined' && window.BacktestAnalytics) ? window.BacktestAnalytics : null;
+                    if (!analytics || typeof analytics.computeAdvancedMetrics !== 'function') return '';
+                    const res = this.lastBacktestResult;
+                    const candlesForAdv = (res && Array.isArray(res.candles) && res.candles.length > 0) ? res.candles : (this.currentCandles || []);
+                    const symMap = (res && res.isMultiAsset && this.multiAssetCandlesMap) ? this.multiAssetCandlesMap : null;
+                    const adv = analytics.computeAdvancedMetrics(res.trades || [], candlesForAdv, m, m.initialCapital || this.executionProps.initialCapital, symMap);
+                    const durTxt = adv.avgDurationHours >= 24 ? `${(adv.avgDurationHours / 24).toFixed(1)}d` : `${adv.avgDurationHours.toFixed(1)}h`;
+                    const alphaSign = adv.alphaPct >= 0 ? '+' : '';
+                    const alphaCls = adv.alphaPct >= 0 ? 'pnl-pos' : 'pnl-neg';
+                    let extraHtml = `
+                        <div class="metrics-block">
+                            <div class="metrics-block-title">
+                                <span>Métricas Avanzadas &amp; Excursión</span>
+                                <span style="color:var(--tv-blue);">Institucional</span>
+                            </div>
+                            <div class="metrics-row"><span class="m-label">Calmar Ratio:</span><span class="m-val">${adv.calmarRatio.toFixed(2)}</span></div>
+                            <div class="metrics-row"><span class="m-label">SQN (Van Tharp):</span><span class="m-val">${adv.sqn.toFixed(2)}</span></div>
+                            <div class="metrics-row"><span class="m-label">Expectancy ($ / R):</span><span class="m-val ${m.avgTrade>=0?'pnl-pos':'pnl-neg'}">$${m.avgTrade.toFixed(2)} (${adv.expectancyR >= 0 ? '+' : ''}${adv.expectancyR.toFixed(2)}R)</span></div>
+                            <div class="metrics-row"><span class="m-label">Alpha vs Buy &amp; Hold:</span><span class="m-val ${alphaCls}">${alphaSign}${adv.alphaPct.toFixed(2)}% (B&amp;H ${adv.buyAndHoldReturnPct.toFixed(2)}%)</span></div>
+                            <div class="metrics-row"><span class="m-label">MAE / MFE Promedio:</span><span class="m-val">-${adv.avgMaePct.toFixed(2)}% / +${adv.avgMfePct.toFixed(2)}%</span></div>
+                            <div class="metrics-row"><span class="m-label">Duración Media Trade:</span><span class="m-val">${durTxt}</span></div>
+                        </div>
+                    `;
+
+                    const oos = (res && res.oosReport) || (this.oosSplitPct > 0 && candlesForAdv.length >= 10
+                        ? analytics.computeInSampleOutOfSampleSplit(res.trades || [], candlesForAdv, m.initialCapital || this.executionProps.initialCapital, this.oosSplitPct)
+                        : null);
+                    if (oos) {
+                        const vCls = String(oos.verdict || 'INSUFICIENTE').toLowerCase();
+                        extraHtml += `
+                            <div class="metrics-block">
+                                <div class="metrics-block-title">
+                                    <span>Validación In-Sample (${oos.splitPct}%) vs OOS (${100 - oos.splitPct}%)</span>
+                                    <span class="bt-oos-verdict ${vCls}">${oos.verdict}</span>
+                                </div>
+                                <div class="metrics-row"><span class="m-label">IS Trades / PF:</span><span class="m-val">${oos.isMetrics.totalTrades} trades · PF ${oos.isMetrics.profitFactor.toFixed(2)}</span></div>
+                                <div class="metrics-row"><span class="m-label">IS Retorno / MaxDD:</span><span class="m-val ${oos.isMetrics.returnPct>=0?'pnl-pos':'pnl-neg'}">${oos.isMetrics.returnPct >= 0 ? '+' : ''}${oos.isMetrics.returnPct.toFixed(2)}% / -${oos.isMetrics.maxDrawdownPct.toFixed(2)}%</span></div>
+                                <div style="margin:4px 0; border-top:1px dashed var(--tv-border);"></div>
+                                <div class="metrics-row"><span class="m-label">OOS Trades / PF:</span><span class="m-val">${oos.oosMetrics.totalTrades} trades · PF ${oos.oosMetrics.profitFactor.toFixed(2)}</span></div>
+                                <div class="metrics-row"><span class="m-label">OOS Retorno / MaxDD:</span><span class="m-val ${oos.oosMetrics.returnPct>=0?'pnl-pos':'pnl-neg'}">${oos.oosMetrics.returnPct >= 0 ? '+' : ''}${oos.oosMetrics.returnPct.toFixed(2)}% / -${oos.oosMetrics.maxDrawdownPct.toFixed(2)}%</span></div>
+                                <div style="font-size:10px; color:var(--text-muted); margin-top:4px;">${oos.verdictLabel}</div>
+                            </div>
+                        `;
+                    }
+
+                    if (typeof analytics.computeMonthlyReturnsMatrix === 'function' && (res.trades || []).length > 0) {
+                        const hm = analytics.computeMonthlyReturnsMatrix(res.trades || [], m.initialCapital || this.executionProps.initialCapital);
+                        if (hm.years.length > 0) {
+                            const monthHeaders = ['Ene','Feb','Mar','Abr','May','Jun','Jul','Ago','Sep','Oct','Nov','Dic'];
+                            const rowsHtml = hm.years.map(yr => {
+                                const cells = yr.months.map(val => {
+                                    if (val === null || val === undefined) return `<td class="hm-cell hm-zero">—</td>`;
+                                    const cls = val > 0.005 ? 'hm-pos' : (val < -0.005 ? 'hm-neg' : 'hm-zero');
+                                    const sgn = val > 0 ? '+' : '';
+                                    return `<td class="hm-cell ${cls}">${sgn}${val.toFixed(1)}%</td>`;
+                                }).join('');
+                                const yCls = yr.ytdPct >= 0 ? 'hm-pos' : 'hm-neg';
+                                const ySgn = yr.ytdPct >= 0 ? '+' : '';
+                                return `<tr><td style="font-weight:700; color:#fff;">${yr.year}</td>${cells}<td class="hm-cell ${yCls}">${ySgn}${yr.ytdPct.toFixed(1)}%</td></tr>`;
+                            }).join('');
+                            extraHtml += `
+                                <div class="metrics-block" style="grid-column: 1 / -1;">
+                                    <div class="metrics-block-title">
+                                        <span>Mapa de Calor de Retornos Mensuales (% UTC)</span>
+                                        <span style="color:var(--text-muted);">${hm.totalMonths} meses activos</span>
+                                    </div>
+                                    <div style="overflow-x:auto;">
+                                        <table class="bt-heatmap-table">
+                                            <thead><tr><th>Año</th>${monthHeaders.map(mh => `<th>${mh}</th>`).join('')}<th>YTD</th></tr></thead>
+                                            <tbody>${rowsHtml}</tbody>
+                                        </table>
+                                    </div>
+                                </div>
+                            `;
+                        }
+                    }
+                    return extraHtml;
+                })()}
+
                 ${(this.lastBacktestResult && this.lastBacktestResult.isMultiAsset && this.lastBacktestResult.breakdown) ? `
                 <!-- BLOQUE 4: DESGLOSE MULTI-ACTIVO POR INSTRUMENTO -->
                 <div class="metrics-block" style="grid-column: 1 / -1; border-color: rgba(41,98,255,0.4); background: rgba(41,98,255,0.03);">
@@ -2043,26 +2780,48 @@ class StrategyTester {
         const ddContainer = this.dom.drawdownChartContainer;
         if (!eqContainer || !ddContainer) return;
 
-        // Construir datos de curva de capital
-        const equityData = [{ time: startTime, value: initialCap }];
-        const drawdownData = [{ time: startTime, value: 0 }];
-        let prevTime = startTime;
+        // Construir datos de curva de capital (barra a barra si existe, o trade a trade en cartera multi-activo)
+        const eqData = [];
+        const ddData = [];
+        const rawBarCurve = (!this.lastBacktestResult.isMultiAsset && Array.isArray(this.lastBacktestResult.rustEquityCurve) && this.lastBacktestResult.rustEquityCurve.length > 0)
+            ? this.lastBacktestResult.rustEquityCurve
+            : ((!this.lastBacktestResult.isMultiAsset && Array.isArray(this.lastBacktestResult.equityCurve) && this.lastBacktestResult.equityCurve.length > 0)
+                ? this.lastBacktestResult.equityCurve
+                : null);
 
-        sortedTrades.forEach((t) => {
-            let tradeTime = t.exitTime || (prevTime + 1);
-            if (tradeTime <= prevTime) tradeTime = prevTime + 1; // Evitar timestamps duplicados
-            prevTime = tradeTime;
-
-            equityData.push({
-                time: tradeTime,
-                value: t.cumulativeBalance
+        if (rawBarCurve) {
+            let lastT = -Infinity;
+            rawBarCurve.forEach((pt) => {
+                let ptTime = Number(pt.time);
+                if (!Number.isFinite(ptTime)) ptTime = (lastT === -Infinity ? startTime : lastT + 1);
+                if (ptTime <= lastT) ptTime = lastT + 1;
+                lastT = ptTime;
+                eqData.push({ time: ptTime, value: Number.isFinite(pt.equity) ? pt.equity : initialCap });
+                ddData.push({ time: ptTime, value: -Math.abs(pt.drawdown_pct || 0) });
             });
+        } else {
+            eqData.push({ time: startTime, value: initialCap });
+            ddData.push({ time: startTime, value: 0 });
+            let prevTime = startTime;
 
-            drawdownData.push({
-                time: tradeTime,
-                value: -Math.abs(t.drawdownPct || 0)
+            sortedTrades.forEach((t) => {
+                let tradeTime = t.exitTime || (prevTime + 1);
+                if (tradeTime <= prevTime) tradeTime = prevTime + 1; // Evitar timestamps duplicados
+                prevTime = tradeTime;
+
+                eqData.push({
+                    time: tradeTime,
+                    value: t.cumulativeBalance
+                });
+
+                ddData.push({
+                    time: tradeTime,
+                    value: -Math.abs(t.drawdownPct || 0)
+                });
             });
-        });
+        }
+        const equityData = eqData;
+        const drawdownData = ddData;
 
         // 1. Inicializar o Actualizar Chart de Capital (Equity)
         if (!this.equityChart && window.LightweightCharts) {
@@ -2090,10 +2849,46 @@ class StrategyTester {
                 lineWidth: 2,
                 priceFormat: { type: 'price', precision: 2, minMove: 0.01 }
             });
+
+            if (typeof this.equityChart.addLineSeries === 'function') {
+                this.bhSeries = this.equityChart.addLineSeries({
+                    color: '#787b86',
+                    lineWidth: 1,
+                    lineStyle: 2,
+                    priceLineVisible: false,
+                    lastValueVisible: false,
+                    crosshairMarkerVisible: false
+                });
+            }
         }
 
         if (this.equitySeries && equityData.length > 0) {
             this.equitySeries.setData(equityData);
+            if (this.bhSeries && typeof window !== 'undefined' && window.BacktestAnalytics && typeof window.BacktestAnalytics.computeBuyAndHoldSeries === 'function') {
+                const bh = (!this.lastBacktestResult.isMultiAsset && datasetCandles.length > 0)
+                    ? window.BacktestAnalytics.computeBuyAndHoldSeries(datasetCandles, initialCap)
+                    : { points: [], returnPct: 0 };
+                this.bhSeries.setData(bh.points);
+                const bhChip = document.getElementById('chip-bh-return');
+                const alphaChip = document.getElementById('chip-alpha');
+                const stratRet = (this.lastBacktestResult.metrics && Number.isFinite(this.lastBacktestResult.metrics.returnPct))
+                    ? this.lastBacktestResult.metrics.returnPct : 0;
+                const alpha = stratRet - bh.returnPct;
+                if (bhChip) {
+                    bhChip.innerText = datasetCandles.length > 0 && !this.lastBacktestResult.isMultiAsset
+                        ? `${bh.returnPct >= 0 ? '+' : ''}${bh.returnPct.toFixed(2)}%`
+                        : 'Multi (N/A)';
+                }
+                if (alphaChip) {
+                    if (datasetCandles.length > 0 && !this.lastBacktestResult.isMultiAsset) {
+                        alphaChip.innerText = `${alpha >= 0 ? '+' : ''}${alpha.toFixed(2)}%`;
+                        alphaChip.style.color = alpha >= 0 ? '#089981' : '#f23645';
+                    } else {
+                        alphaChip.innerText = 'N/A';
+                        alphaChip.style.color = '#9598a1';
+                    }
+                }
+            }
             this.equityChart.timeScale().fitContent();
         }
 
@@ -2219,6 +3014,10 @@ class StrategyTester {
         };
 
         const curSelectedSym = (this.dom.selectSymbol ? this.dom.selectSymbol.value : null) || 'BTC-USD';
+        const esc = (v) => (typeof window !== 'undefined' && window.BacktestAnalytics)
+            ? window.BacktestAnalytics.escapeHtml(v)
+            : String(v === undefined || v === null ? '' : v)
+                .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
 
         const rowsHTML = pageTrades.map(t => {
             const isLong = t.type === 'LONG';
@@ -2228,25 +3027,29 @@ class StrategyTester {
 
             const pnlClass = t.pnl >= 0 ? 'pnl-pos' : 'pnl-neg';
             const pnlSign = t.pnl >= 0 ? '+' : '';
-            const symDisplay = t.symbol || curSelectedSym;
+            const symDisplay = esc(t.symbol || curSelectedSym);
+            const sigDisplay = esc(t.signal);
+            const reasonDisplay = esc(t.exitReason);
+            const eTimeSafe = Number(t.entryTime) || 0;
+            const xTimeSafe = Number(t.exitTime) || 0;
 
             return `
                 <tr>
-                    <td style="font-weight:bold; color:var(--tv-text-secondary);">${t.id}</td>
+                    <td style="font-weight:bold; color:var(--tv-text-secondary);">${Number(t.id) || 0}</td>
                     <td style="font-weight:bold; color:var(--tv-blue);"><span class="sym-badge" style="background:rgba(41,98,255,0.15); padding:2px 6px; border-radius:4px; font-size:11px;">${symDisplay}</span></td>
                     <td>${typeBadge}</td>
-                    <td style="color:var(--tv-text-bright);">${t.signal}</td>
+                    <td style="color:var(--tv-text-bright);">${sigDisplay}</td>
                     <td>${formatDate(t.entryTime)}</td>
                     <td style="font-weight:bold;">${this.formatPrecio(t.entryPrice)}</td>
                     <td>${formatDate(t.exitTime)}</td>
                     <td style="font-weight:bold;">${this.formatPrecio(t.exitPrice)}</td>
-                    <td style="color:var(--tv-text-secondary);">${t.exitReason}</td>
-                    <td style="color:var(--tv-text-secondary);">-$${t.commission.toFixed(2)}</td>
-                    <td class="${pnlClass}">${pnlSign}$${t.pnl.toFixed(2)}</td>
-                    <td class="${pnlClass}">${pnlSign}${t.returnPct.toFixed(2)}%</td>
-                    <td style="color:var(--tv-text-bright); font-weight:bold;">$${t.cumulativeBalance.toFixed(2)}</td>
+                    <td style="color:var(--tv-text-secondary);">${reasonDisplay}</td>
+                    <td style="color:var(--tv-text-secondary);">-$${(Number(t.commission) || 0).toFixed(2)}</td>
+                    <td class="${pnlClass}">${pnlSign}$${(Number(t.pnl) || 0).toFixed(2)}</td>
+                    <td class="${pnlClass}">${pnlSign}${(Number(t.returnPct) || 0).toFixed(2)}%</td>
+                    <td style="color:var(--tv-text-bright); font-weight:bold;">$${(Number(t.cumulativeBalance) || 0).toFixed(2)}</td>
                     <td>
-                        <button class="btn-table-action" onclick="window.StrategyTester.centrarGraficoEnTrade(${t.entryTime}, ${t.exitTime})" title="Ver este trade en el gráfico principal">Ver</button>
+                        <button class="btn-table-action" onclick="window.StrategyTester.centrarGraficoEnTrade(${eTimeSafe}, ${xTimeSafe}, ${Number(t.id) || 0})" title="Ver y resaltar este trade en el gráfico">Ver</button>
                     </td>
                 </tr>
             `;
@@ -2288,16 +3091,87 @@ class StrategyTester {
         this.renderizarTradeBlotter();
     }
 
-    centrarGraficoEnTrade(entryTime, exitTime) {
+    centrarGraficoEnTrade(entryTime, exitTime, tradeId = null) {
         this.garantizarBacktestChart();
         const chart = this.backtestChart;
         if (!chart || !entryTime) return;
+
+        const tradesList = (this.lastBacktestResult && Array.isArray(this.lastBacktestResult.trades))
+            ? this.lastBacktestResult.trades : [];
+        const matchedTrade = tradesList.find(t =>
+            (tradeId !== null && t.id === tradeId) ||
+            (t.entryTime === entryTime && (!exitTime || t.exitTime === exitTime))
+        );
+
+        if (this.lastBacktestResult && this.lastBacktestResult.isMultiAsset && matchedTrade && matchedTrade.symbol
+            && matchedTrade.symbol !== this.currentChartSymbol && this.multiAssetCandlesMap) {
+            if (this.multiAssetCandlesMap[matchedTrade.symbol]) {
+                this.cambiarGraficoMultiActivo(matchedTrade.symbol);
+            }
+        }
+
+        this.limpiarHighlightTrade();
+
         try {
-            const buffer = 3600 * 8; // 8 horas de margen visual
+            let barStep = 3600;
+            if (Array.isArray(this.currentCandles) && this.currentCandles.length >= 2) {
+                const diffs = [];
+                for (let i = 1; i < Math.min(20, this.currentCandles.length); i++) {
+                    const d = Number(this.currentCandles[i].time) - Number(this.currentCandles[i - 1].time);
+                    if (d > 0) diffs.push(d);
+                }
+                if (diffs.length > 0) barStep = Math.min(...diffs);
+            }
+            const endT = exitTime || entryTime;
+            const span = Math.max(barStep * 16, Math.abs(endT - entryTime));
+            const buffer = Math.max(barStep * 8, Math.round(span * 0.45));
             chart.timeScale().setVisibleRange({
-                from: entryTime - buffer,
-                to: exitTime ? exitTime + buffer : entryTime + buffer
+                from: Math.min(entryTime, endT) - buffer,
+                to: Math.max(entryTime, endT) + buffer
             });
+
+            if (matchedTrade) {
+                if (typeof chart.addLineSeries === 'function' && Number.isFinite(matchedTrade.entryPrice) && Number.isFinite(matchedTrade.exitPrice)) {
+                    const isWin = (matchedTrade.pnl || 0) >= 0;
+                    const line = chart.addLineSeries({
+                        color: isWin ? '#089981' : '#f23645',
+                        lineWidth: 2,
+                        lineStyle: 2,
+                        priceLineVisible: false,
+                        lastValueVisible: false
+                    });
+                    const pts = (endT > entryTime)
+                        ? [{ time: entryTime, value: matchedTrade.entryPrice }, { time: endT, value: matchedTrade.exitPrice }]
+                        : [{ time: entryTime, value: matchedTrade.entryPrice }];
+                    line.setData(pts);
+                    this.tradeHighlightSeries = line;
+                }
+
+                if (this.backtestCandleSeries && typeof this.backtestCandleSeries.createPriceLine === 'function') {
+                    const addLvl = (price, color, title) => {
+                        if (!Number.isFinite(price) || price <= 0) return;
+                        this.tradePriceLines.push(this.backtestCandleSeries.createPriceLine({
+                            price,
+                            color,
+                            lineWidth: 1,
+                            lineStyle: 2,
+                            axisLabelVisible: true,
+                            title
+                        }));
+                    };
+                    addLvl(matchedTrade.entryPrice, '#2962ff', 'Ent.');
+                    if (Number.isFinite(matchedTrade.stopLoss)) addLvl(matchedTrade.stopLoss, '#f23645', 'SL');
+                    if (Number.isFinite(matchedTrade.takeProfit)) addLvl(matchedTrade.takeProfit, '#089981', 'TP');
+                }
+
+                if (this.dom && this.dom.btTradeFocusBanner && this.dom.btTradeFocusText) {
+                    const pnlVal = Number(matchedTrade.pnl) || 0;
+                    const sgn = pnlVal >= 0 ? '+' : '';
+                    const symTag = matchedTrade.symbol || this.currentChartSymbol || '';
+                    this.dom.btTradeFocusText.textContent = `#${matchedTrade.id} ${symTag} ${matchedTrade.type} · ${this.formatPrecio(matchedTrade.entryPrice)} → ${this.formatPrecio(matchedTrade.exitPrice)} · ${sgn}$${pnlVal.toFixed(2)}`;
+                    this.dom.btTradeFocusBanner.style.display = 'flex';
+                }
+            }
         } catch (e) {
             console.error("Error al centrar gráfico de backtest en trade:", e);
         }
@@ -2310,26 +3184,29 @@ class StrategyTester {
         }
 
         const trades = this.lastBacktestResult.trades;
-        const headers = ["#", "Tipo", "Señal", "Fecha Entrada", "Precio Entrada", "Fecha Salida", "Precio Salida", "Motivo Salida", "Comisión USD", "PnL Neto USD", "Retorno %", "Capital Acumulado USD"];
+        const fallbackSym = this.lastBacktestResult.symbol || (this.dom.selectSymbol ? this.dom.selectSymbol.value : null) || 'BTC-USD';
+        const headers = ["#", "Activo", "Tipo", "Señal", "Fecha Entrada", "Precio Entrada", "Fecha Salida", "Precio Salida", "Motivo Salida", "Comisión USD", "PnL Neto USD", "Retorno %", "Capital Acumulado USD"];
         
         const csvRows = [headers.join(',')];
 
         trades.forEach(t => {
-            const entryD = new Date(t.entryTime * 1000).toISOString();
-            const exitD = new Date(t.exitTime * 1000).toISOString();
+            const entryD = t.entryTime ? new Date(t.entryTime * 1000).toISOString() : '';
+            const exitD = t.exitTime ? new Date(t.exitTime * 1000).toISOString() : '';
+            const sym = String(t.symbol || fallbackSym).replace(/"/g, '""');
             const row = [
                 t.id,
+                `"${sym}"`,
                 t.type,
-                `"${t.signal.replace(/"/g, '""')}"`,
+                `"${String(t.signal || '').replace(/"/g, '""')}"`,
                 entryD,
-                t.entryPrice.toFixed(4),
+                this.formatPrecio(t.entryPrice),
                 exitD,
-                t.exitPrice.toFixed(4),
-                `"${t.exitReason}"`,
-                t.commission.toFixed(4),
-                t.pnl.toFixed(4),
-                t.returnPct.toFixed(4),
-                t.cumulativeBalance.toFixed(4)
+                this.formatPrecio(t.exitPrice),
+                `"${String(t.exitReason || '').replace(/"/g, '""')}"`,
+                (Number(t.commission) || 0).toFixed(4),
+                (Number(t.pnl) || 0).toFixed(4),
+                (Number(t.returnPct) || 0).toFixed(4),
+                (Number(t.cumulativeBalance) || 0).toFixed(4)
             ];
             csvRows.push(row.join(','));
         });
@@ -2342,6 +3219,7 @@ class StrategyTester {
         document.body.appendChild(link);
         link.click();
         document.body.removeChild(link);
+        URL.revokeObjectURL(url);
     }
 
     // =========================================================================
@@ -2370,10 +3248,16 @@ class StrategyTester {
         const dynContainer = this.dom.dynamicParamsContainer;
         if (!dynContainer) return;
 
+        const esc = (v) => (typeof window !== 'undefined' && window.BacktestAnalytics)
+            ? window.BacktestAnalytics.escapeHtml(v)
+            : String(v === undefined || v === null ? '' : v)
+                .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+
         let fieldsHTML = '';
         Object.entries(strat.params).forEach(([key, val]) => {
             const label = this.formatearEtiquetaParametro(key);
             const isBool = typeof val === 'boolean';
+            const isString = typeof val === 'string';
             const isFloat = typeof val === 'number' && !Number.isInteger(val);
 
             if (isBool) {
@@ -2381,6 +3265,13 @@ class StrategyTester {
                     <div class="prop-row">
                         <label>${label}:</label>
                         <input type="checkbox" id="param-${key}" ${val ? 'checked' : ''} style="width:20px; height:20px; cursor:pointer;">
+                    </div>
+                `;
+            } else if (isString) {
+                fieldsHTML += `
+                    <div class="prop-row">
+                        <label>${label}:</label>
+                        <input type="text" id="param-${key}" value="${esc(val)}" style="width:140px;">
                     </div>
                 `;
             } else {
@@ -2408,24 +3299,40 @@ class StrategyTester {
         const slipEl = document.getElementById('prop-slippage');
         const dirEl = document.getElementById('prop-direction');
 
-        if (initCapEl) this.executionProps.initialCapital = parseFloat(initCapEl.value) || 10000;
+        if (initCapEl) {
+            const cap = parseFloat(initCapEl.value);
+            this.executionProps.initialCapital = (Number.isFinite(cap) && cap > 0) ? cap : 10000;
+        }
         if (orderTypeEl) this.executionProps.orderType = orderTypeEl.value;
-        if (orderValEl) this.executionProps.orderValue = parseFloat(orderValEl.value) || 10;
-        if (commEl) this.executionProps.commissionPct = parseFloat(commEl.value) || 0.06;
-        if (slipEl) this.executionProps.slippageTicks = parseInt(slipEl.value, 10) || 1;
+        if (orderValEl) {
+            const ov = parseFloat(orderValEl.value);
+            this.executionProps.orderValue = (Number.isFinite(ov) && ov > 0) ? ov : 10;
+        }
+        if (commEl) {
+            const comm = parseFloat(commEl.value);
+            this.executionProps.commissionPct = (Number.isFinite(comm) && comm >= 0) ? comm : 0.06;
+        }
+        if (slipEl) {
+            const slip = parseInt(slipEl.value, 10);
+            this.executionProps.slippageTicks = (Number.isFinite(slip) && slip >= 0) ? slip : 1;
+        }
         if (dirEl) this.executionProps.direction = dirEl.value;
 
         // Guardar parámetros específicos
-        Object.keys(strat.params).forEach(key => {
+        Object.keys(strat.params || {}).forEach(key => {
             const input = document.getElementById(`param-${key}`);
             if (input) {
                 if (input.type === 'checkbox') {
                     strat.params[key] = input.checked;
+                } else if (input.type === 'text') {
+                    strat.params[key] = String(input.value || '').trim();
                 } else {
-                    strat.params[key] = parseFloat(input.value);
+                    const v = parseFloat(input.value);
+                    if (Number.isFinite(v)) strat.params[key] = v;
                 }
             }
         });
+        this.monteCarloResult = null;
     }
 
     resetearPropiedadesPorDefecto() {
@@ -2440,11 +3347,13 @@ class StrategyTester {
             exitMode: 'intrabar'
         };
 
-        if (this.preloadedStrategies[this.activeStrategyId]) {
-            // Re-instanciar parámetros limpios
-            const base = this.preloadedStrategies[this.activeStrategyId];
-            this.renderizarFormularioPropiedades();
+        if (this.preloadedStrategies[this.activeStrategyId] && this.defaultStrategyParams && this.defaultStrategyParams[this.activeStrategyId]) {
+            this.preloadedStrategies[this.activeStrategyId].params = JSON.parse(
+                JSON.stringify(this.defaultStrategyParams[this.activeStrategyId].params)
+            );
         }
+        this.monteCarloResult = null;
+        this.renderizarFormularioPropiedades();
     }
 
     formatearEtiquetaParametro(key) {
@@ -2510,7 +3419,13 @@ class StrategyTester {
             return;
         }
 
-        const trades = this.lastBacktestResult.trades;
+        let trades = this.lastBacktestResult.trades;
+        if (this.lastBacktestResult.isMultiAsset) {
+            const targetChartSym = this.currentChartSymbol || (this.lastBacktestResult.symbols && this.lastBacktestResult.symbols[0]);
+            if (targetChartSym) {
+                trades = trades.filter(t => !t.symbol || t.symbol === targetChartSym);
+            }
+        }
         const markers = [];
 
         trades.forEach(t => {
@@ -2928,7 +3843,7 @@ class StrategyTester {
 
         if (lower.endsWith('.mq5') || lower.endsWith('.txt')) {
             const reader = new FileReader();
-            reader.onload = (e) => {
+            reader.onload = async (e) => {
                 const code = e.target.result;
                 const bot = this.parseMQL5(code, name);
                 this.cargarBotEnFormularioImport(bot);
@@ -2940,30 +3855,55 @@ class StrategyTester {
                 const buffer = e.target.result;
                 let bot = this.parseEX5(buffer, name);
 
-                // Intentar buscar archivo fuente .mq5 o .json complementario en el proyecto
-                try {
-                    const cleanBase = name.replace(/\.ex5$/i, '');
-                    const resp = await fetch(`/api/backtest/find_bot_source?name=${encodeURIComponent(cleanBase)}`);
-                    if (resp.ok) {
-                        const data = await resp.json();
-                        if (data && data.success && data.content) {
-                            if (data.isMq5) {
-                                const botMq5 = this.parseMQL5(data.content, data.filename || (cleanBase + '.mq5'));
-                                bot = { ...bot, ...botMq5, name: bot.name || botMq5.name, isLinkedToMq5: true, linkedFile: data.filename };
-                                console.log(`🔗 Auto-vinculado con código fuente .mq5 (${data.filename}). Activos extraídos:`, bot.symbols);
-                            } else if (data.isJson) {
-                                const parsed = JSON.parse(data.content);
-                                if (parsed.symbols || parsed.symbol) {
-                                    bot.symbols = parsed.symbols || [parsed.symbol];
-                                    bot.symbol = bot.symbols[0];
-                                    bot.multiAsset = bot.symbols.length > 1;
-                                    bot.isLinkedToMq5 = true;
-                                    bot.linkedFile = data.filename;
-                                }
+                const invoke = this._getTauriInvoke();
+                const cleanBase = name.replace(/\.ex5$/i, '');
+                let linkedSrc = null;
+
+                if (invoke) {
+                    try {
+                        const rawSrc = await invoke('buscar_fuente_bot_local', { baseName: cleanBase });
+                        if (rawSrc && rawSrc.content) {
+                            linkedSrc = {
+                                content: rawSrc.content,
+                                filename: rawSrc.filename || (rawSrc.is_mq5 ? `${cleanBase}.mq5` : `${cleanBase}.json`),
+                                isMq5: !!rawSrc.is_mq5,
+                                isJson: !!rawSrc.is_json
+                            };
+                        }
+                    } catch (err) {}
+                } else if (typeof fetch === 'function') {
+                    try {
+                        const resp = await fetch(`/api/backtest/find_bot_source?name=${encodeURIComponent(cleanBase)}`);
+                        if (resp.ok) {
+                            const data = await resp.json();
+                            if (data && data.success && data.content) {
+                                linkedSrc = data;
                             }
                         }
-                    }
-                } catch (err) {}
+                    } catch (err) {}
+                }
+
+                if (linkedSrc && linkedSrc.content) {
+                    try {
+                        if (linkedSrc.isMq5) {
+                            const botMq5 = this.parseMQL5(linkedSrc.content, linkedSrc.filename || `${cleanBase}.mq5`);
+                            bot = { ...bot, ...botMq5, name: bot.name || botMq5.name, isLinkedToMq5: true, linkedFile: linkedSrc.filename };
+                            console.log(`🔗 Auto-vinculado con código fuente .mq5 (${linkedSrc.filename}). Activos extraídos:`, bot.symbols);
+                        } else if (linkedSrc.isJson) {
+                            const parsed = JSON.parse(linkedSrc.content);
+                            if (parsed.symbols || parsed.symbol) {
+                                bot.symbols = Array.isArray(parsed.symbols) && parsed.symbols.length > 0 ? parsed.symbols : [parsed.symbol];
+                                bot.symbol = bot.symbols[0];
+                                bot.multiAsset = bot.symbols.length > 1;
+                                bot.isLinkedToMq5 = true;
+                                bot.linkedFile = linkedSrc.filename;
+                            }
+                            if (parsed.params && typeof parsed.params === 'object') {
+                                bot.params = { ...(bot.params || {}), ...parsed.params };
+                            }
+                        }
+                    } catch (err) {}
+                }
 
                 this.cargarBotEnFormularioImport(bot);
             };
@@ -3007,6 +3947,7 @@ class StrategyTester {
 
     cargarBotEnFormularioImport(bot) {
         this.currentImportBot = bot;
+        this._importJsonDirty = false;
 
         if (this.dom.btImportName) this.dom.btImportName.value = bot.name || '';
         if (this.dom.btImportMagic) this.dom.btImportMagic.value = bot.magic || 1001;
@@ -3046,9 +3987,15 @@ class StrategyTester {
             return;
         }
 
+        const esc = (v) => (typeof window !== 'undefined' && window.BacktestAnalytics)
+            ? window.BacktestAnalytics.escapeHtml(v)
+            : String(v === undefined || v === null ? '' : v)
+                .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+
         grid.innerHTML = entries.map(([key, val]) => {
             const label = this.formatearEtiquetaParametro(key);
             const isBool = typeof val === 'boolean';
+            const isString = typeof val === 'string';
             const isNum = typeof val === 'number';
 
             if (isBool) {
@@ -3056,6 +4003,13 @@ class StrategyTester {
                     <div class="prop-row" style="background:#131722; padding:6px 10px; border-radius:4px; border:1px solid var(--tv-border);">
                         <label style="font-size:11px;">${label}:</label>
                         <input type="checkbox" id="import-param-${key}" ${val ? 'checked' : ''} style="cursor:pointer;">
+                    </div>
+                `;
+            } else if (isString) {
+                return `
+                    <div class="prop-row" style="background:#131722; padding:6px 10px; border-radius:4px; border:1px solid var(--tv-border);">
+                        <label style="font-size:11px;">${label}:</label>
+                        <input type="text" id="import-param-${key}" value="${esc(val)}" style="width:120px; background:#1e222d; border:1px solid #2a2e39; color:#fff; border-radius:3px; padding:3px 6px; font-size:11px;">
                     </div>
                 `;
             } else {
@@ -3075,34 +4029,95 @@ class StrategyTester {
 
         let name = (this.dom.btImportName && this.dom.btImportName.value.trim()) || bot.name || 'Bot Personalizado';
         name = name.replace(/^🤖\s*/, ''); // Evitar duplicar emoji 🤖
-        const magic = (this.dom.btImportMagic && parseInt(this.dom.btImportMagic.value, 10)) || bot.magic || 1001;
-        const stratType = (this.dom.btImportStrat && this.dom.btImportStrat.value) || bot.strategyType || 'donchian_breakout';
-        
+        let magic = (this.dom.btImportMagic && parseInt(this.dom.btImportMagic.value, 10)) || bot.magic || 1001;
+        let stratType = (this.dom.btImportStrat && this.dom.btImportStrat.value) || bot.strategyType || 'donchian_breakout';
         let symbolsRaw = (this.dom.btImportSymbols && this.dom.btImportSymbols.value.trim()) || 'BTC-USD';
-        const symbols = symbolsRaw.split(',').map(s => s.trim().toUpperCase()).filter(Boolean);
-        const isMulti = symbols.length > 1;
+        let symbols = symbolsRaw.split(',').map(s => s.trim().toUpperCase()).filter(Boolean);
+        let finalParams = { ...(bot.params || {}) };
+        let customDesc = bot.description || '';
+        let customId = bot.id || ('bot_' + Date.now());
 
-        // Recoger parámetros dinámicos
-        const finalParams = { ...(bot.params || {}) };
+        // Recoger parámetros dinámicos desde inputs del formulario
         Object.keys(finalParams).forEach(k => {
             const input = document.getElementById(`import-param-${k}`);
             if (input) {
-                if (input.type === 'checkbox') finalParams[k] = input.checked;
-                else finalParams[k] = parseFloat(input.value) || 0;
+                if (input.type === 'checkbox') {
+                    finalParams[k] = input.checked;
+                } else if (input.type === 'text') {
+                    finalParams[k] = String(input.value || '').trim();
+                } else {
+                    const parsedNum = parseFloat(input.value);
+                    finalParams[k] = Number.isFinite(parsedNum) ? parsedNum : 0;
+                }
             }
         });
 
-        // Asegurar que parámetros esenciales estén definidos
-        if (!finalParams.stopLossPct) finalParams.stopLossPct = 2.0;
-        if (!finalParams.takeProfitPct) finalParams.takeProfitPct = 4.5;
+        // Si el usuario editó manualmente el JSON en #strategy-modal-editor, tomarlo como fuente prioritaria
+        if (this._importJsonDirty && this.dom.strategyModalEditor && this.dom.strategyModalEditor.value.trim()) {
+            try {
+                const parsedJson = JSON.parse(this.dom.strategyModalEditor.value);
+                if (parsedJson && typeof parsedJson === 'object') {
+                    if (parsedJson.id) customId = String(parsedJson.id).trim();
+                    if (parsedJson.name) name = String(parsedJson.name).trim().replace(/^🤖\s*/, '');
+                    if (parsedJson.magic !== undefined && Number.isFinite(Number(parsedJson.magic))) {
+                        magic = parseInt(parsedJson.magic, 10);
+                    }
+                    if (parsedJson.strategyType) stratType = String(parsedJson.strategyType).trim();
+                    if (parsedJson.description) customDesc = String(parsedJson.description);
+                    if (Array.isArray(parsedJson.symbols) && parsedJson.symbols.length > 0) {
+                        symbols = parsedJson.symbols.map(s => String(s).trim().toUpperCase()).filter(Boolean);
+                    } else if (parsedJson.symbol) {
+                        symbols = [String(parsedJson.symbol).trim().toUpperCase()].filter(Boolean);
+                    }
+                    if (parsedJson.params && typeof parsedJson.params === 'object') {
+                        finalParams = { ...finalParams, ...parsedJson.params };
+                    }
+                }
+            } catch (err) {
+                const statusEl = this.dom.btImportStatus;
+                if (statusEl) {
+                    statusEl.style.display = 'block';
+                    statusEl.innerText = `⚠️ JSON inválido en el editor: ${err.message}`;
+                }
+                return;
+            }
+        }
 
-        const botId = bot.id || ('bot_' + Date.now());
+        if (symbols.length === 0) symbols = ['BTC-USD'];
+        const isMulti = symbols.length > 1;
+
+        // Asegurar que parámetros esenciales estén definidos solo si faltan
+        if (finalParams.stopLossPct === undefined) finalParams.stopLossPct = 2.0;
+        if (finalParams.takeProfitPct === undefined) finalParams.takeProfitPct = 4.5;
+
+        const normalizedNewKey = this.normalizarClaveBotMT5(name);
+        let botId = customId;
+        if (normalizedNewKey) {
+            const duplicateIds = [];
+            this.customStrategies.forEach((existing, existingId) => {
+                if (existing && existingId !== botId && this.normalizarClaveBotMT5(existing.name) === normalizedNewKey) {
+                    duplicateIds.push(existingId);
+                }
+            });
+            if (duplicateIds.length > 0 && (!bot.id || customId.startsWith('bot_') || customId.startsWith('mt5_ea_'))) {
+                botId = duplicateIds[0];
+            }
+            duplicateIds.forEach((dupId) => {
+                if (dupId !== botId) {
+                    this.customStrategies.delete(dupId);
+                    if (window.MT5Emulator && window.MT5Emulator.botsCatalog && window.MT5Emulator.botsCatalog[dupId]) {
+                        delete window.MT5Emulator.botsCatalog[dupId];
+                    }
+                }
+            });
+        }
+        this._importJsonDirty = false;
 
         const finalBot = {
             id: botId,
             name: `🤖 ${name}`,
             category: isMulti ? 'Bot Multi-Activo' : 'Bot Personalizado',
-            description: bot.description || `Estrategia personalizada (${stratType})`,
+            description: customDesc || `Estrategia personalizada (${stratType})`,
             strategyType: stratType,
             multiAsset: isMulti,
             symbols: symbols,
@@ -3173,6 +4188,7 @@ class StrategyTester {
 
     limpiarFormularioImportBot() {
         this.currentImportBot = null;
+        this._importJsonDirty = false;
         if (this.dom.strategyModalFile) this.dom.strategyModalFile.value = '';
         if (this.dom.strategyFileInput) this.dom.strategyFileInput.value = '';
         if (this.dom.btImportStatus) {
@@ -3233,6 +4249,12 @@ class StrategyTester {
                 const file = e.target.files && e.target.files[0];
                 if (file) this.procesarArchivoBot(file);
             });
+        }
+
+        if (this.dom.strategyModalEditor) {
+            const markDirty = () => { this._importJsonDirty = true; };
+            this.dom.strategyModalEditor.addEventListener('input', markDirty);
+            this.dom.strategyModalEditor.addEventListener('change', markDirty);
         }
 
         // Drag & drop en dropzone de bot
@@ -3335,14 +4357,29 @@ class StrategyTester {
             }
 
             if (timeStr) {
-                // Normalizar puntos en fechas MT5: "2024.01.02" -> "2024-01-02"
-                const normalizedDate = timeStr.replace(/(\d{4})\.(\d{2})\.(\d{2})/, '$1-$2-$3');
-                const parsedDate = Date.parse(normalizedDate);
-                if (!isNaN(parsedDate)) {
-                    ts = Math.floor(parsedDate / 1000);
-                } else if (!isNaN(Number(timeStr))) {
+                if (!isNaN(Number(timeStr)) && !timeStr.includes('-') && !timeStr.includes('/') && !timeStr.includes(':')) {
                     const num = Number(timeStr);
-                    ts = num > 100000000000 ? Math.floor(num / 1000) : num;
+                    if (num > 1e14) ts = Math.floor(num / 1000000);      // Microsegundos -> Segundos
+                    else if (num > 1e10) ts = Math.floor(num / 1000);    // Milisegundos -> Segundos
+                    else ts = Math.floor(num);                           // Segundos
+                } else {
+                    // Normalizar fechas estilo MT5: "2024.01.02 08:00:00" forzando UTC si no trae zona horaria
+                    let normalizedDate = timeStr.replace(/(\d{4})\.(\d{2})\.(\d{2})/, '$1-$2-$3').trim();
+                    if (normalizedDate.includes(' ') && !normalizedDate.includes('T')) {
+                        normalizedDate = normalizedDate.replace(' ', 'T');
+                    }
+                    if (!normalizedDate.endsWith('Z') && !/[+-]\d{2}:?\d{2}$/.test(normalizedDate)) {
+                        normalizedDate += 'Z';
+                    }
+                    const parsedDate = Date.parse(normalizedDate);
+                    if (!isNaN(parsedDate)) {
+                        ts = Math.floor(parsedDate / 1000);
+                    } else {
+                        const directParsed = Date.parse(timeStr);
+                        if (!isNaN(directParsed)) {
+                            ts = Math.floor(directParsed / 1000);
+                        }
+                    }
                 }
             }
 
@@ -3356,14 +4393,14 @@ class StrategyTester {
             const c = parseFloat(parts[idxClose !== -1 ? idxClose : 4]);
             const v = (idxVol !== -1 && parts[idxVol]) ? parseFloat(parts[idxVol]) : 100;
 
-            if (!isNaN(o) && !isNaN(h) && !isNaN(l) && !isNaN(c) && o > 0 && h > 0 && l > 0 && c > 0) {
+            if (Number.isFinite(o) && Number.isFinite(h) && Number.isFinite(l) && Number.isFinite(c) && o > 0 && h > 0 && l > 0 && c > 0) {
                 candles.push({
                     time: ts,
                     open: o,
                     high: Math.max(h, o, c),
                     low: Math.min(l, o, c),
                     close: c,
-                    volume: isNaN(v) ? 100 : v
+                    volume: (Number.isFinite(v) && v >= 0) ? v : 100
                 });
             }
         }
@@ -3419,25 +4456,45 @@ class StrategyTester {
     }
 
     async intentarCargarCSVLocalParaSimbolo(sym) {
-        if (!sym || typeof fetch === 'undefined') return null;
+        if (!sym) return null;
+        const invoke = (window.__TAURI__ && window.__TAURI__.core)
+            ? window.__TAURI__.core.invoke
+            : (window.__TAURI__ ? window.__TAURI__.invoke : null);
+        const clean = sym.toUpperCase().replace(/[-_/]/g, '');
+        const matchEntry = (f) => {
+            const sClean = (f.symbol || '').toUpperCase().replace(/[-_/]/g, '');
+            const fnClean = (f.filename || f.name || '').toUpperCase().replace(/[-_/]/g, '');
+            return sClean === clean ||
+                fnClean.includes(clean) ||
+                (clean.includes('XAU') && fnClean.includes('GOLD')) ||
+                (clean.includes('GOLD') && fnClean.includes('XAU')) ||
+                (clean.includes('BTC') && fnClean.includes('BTC')) ||
+                (clean.includes('ETH') && fnClean.includes('ETH'));
+        };
+
         try {
+            if (invoke) {
+                const files = await invoke('listar_csvs_locales');
+                if (Array.isArray(files) && files.length > 0) {
+                    const match = files.find(matchEntry);
+                    if (match && match.rel_path) {
+                        const content = await invoke('leer_csv_local', { relPath: match.rel_path, maxLines: 50000 });
+                        const candles = this.parseCSVData(content, match.filename || match.rel_path);
+                        if (candles && candles.length >= 10) {
+                            this.registrarDatasetCSV(sym, candles, match.filename || match.rel_path);
+                            return candles;
+                        }
+                    }
+                }
+                return null;
+            }
+            if (typeof fetch === 'undefined') return null;
             const resp = await fetch('/api/backtest/list_csvs');
             if (!resp.ok) return null;
             const data = await resp.json();
             if (!data.success || !data.files || data.files.length === 0) return null;
 
-            const clean = sym.toUpperCase().replace(/[-_/]/g, '');
-            const match = data.files.find(f => {
-                const sClean = (f.symbol || '').toUpperCase().replace(/[-_/]/g, '');
-                const fnClean = (f.filename || f.name || '').toUpperCase().replace(/[-_/]/g, '');
-                return sClean === clean || 
-                       fnClean.includes(clean) || 
-                       (clean.includes('XAU') && fnClean.includes('GOLD')) || 
-                       (clean.includes('GOLD') && fnClean.includes('XAU')) ||
-                       (clean.includes('BTC') && fnClean.includes('BTC')) ||
-                       (clean.includes('ETH') && fnClean.includes('ETH'));
-            });
-
+            const match = data.files.find(matchEntry);
             if (match) {
                 const targetFileName = match.filename || match.name;
                 const readResp = await fetch(`/api/backtest/read_csv?file=${encodeURIComponent(targetFileName)}&limit=50000`);
@@ -3489,24 +4546,42 @@ class StrategyTester {
             return `${d.getUTCFullYear()}-${String(d.getUTCMonth()+1).padStart(2,'0')}-${String(d.getUTCDate()).padStart(2,'0')}`;
         };
 
+        const esc = (v) => (typeof window !== 'undefined' && window.BacktestAnalytics)
+            ? window.BacktestAnalytics.escapeHtml(v)
+            : String(v === undefined || v === null ? '' : v)
+                .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+
         tbody.innerHTML = entries.map(([sym, candles]) => {
             const first = candles[0];
             const last = candles[candles.length - 1];
             const range = `${formatDate(first.time)} ➔ ${formatDate(last.time)}`;
+            const safeSym = esc(sym);
 
             return `
                 <tr style="border-bottom:1px solid rgba(255,255,255,0.05);">
-                    <td style="padding:8px; font-weight:bold; color:var(--tv-blue);">${sym}</td>
+                    <td style="padding:8px; font-weight:bold; color:var(--tv-blue);">${safeSym}</td>
                     <td style="padding:8px; font-weight:bold; color:#fff;">${candles.length.toLocaleString()}</td>
                     <td style="padding:8px; color:var(--tv-text-secondary); font-size:11px;">${range}</td>
-                    <td style="padding:8px; font-size:11px;">$${last.close.toFixed(2)}</td>
+                    <td style="padding:8px; font-size:11px;">$${this.formatPrecio(last.close)}</td>
                     <td style="padding:8px; display:flex; gap:6px;">
-                        <button class="btn-table-action" onclick="window.StrategyTester.usarDatasetEnGrafico('${sym}')" style="background:#089981; color:#fff; border:none; padding:3px 8px; border-radius:3px; cursor:pointer;">▶ Usar</button>
-                        <button class="btn-table-action" onclick="window.StrategyTester.eliminarDatasetCSV('${sym}')" style="background:#f23645; color:#fff; border:none; padding:3px 8px; border-radius:3px; cursor:pointer;">🗑️</button>
+                        <button class="btn-table-action" data-csv-action="use" data-csv-sym="${safeSym}" style="background:#089981; color:#fff; border:none; padding:3px 8px; border-radius:3px; cursor:pointer;">▶ Usar</button>
+                        <button class="btn-table-action" data-csv-action="delete" data-csv-sym="${safeSym}" style="background:#f23645; color:#fff; border:none; padding:3px 8px; border-radius:3px; cursor:pointer;">🗑️</button>
                     </td>
                 </tr>
             `;
         }).join('');
+
+        if (!tbody._hasCsvDelegate) {
+            tbody._hasCsvDelegate = true;
+            tbody.addEventListener('click', (e) => {
+                const btn = e.target && e.target.closest ? e.target.closest('button[data-csv-action]') : null;
+                if (!btn) return;
+                const action = btn.getAttribute('data-csv-action');
+                const symKey = btn.getAttribute('data-csv-sym');
+                if (action === 'use') this.usarDatasetEnGrafico(symKey);
+                else if (action === 'delete') this.eliminarDatasetCSV(symKey);
+            });
+        }
     }
 
     usarDatasetEnGrafico(symbol) {
@@ -3577,31 +4652,54 @@ class StrategyTester {
             statusEl.innerText = '🔍 Escaneando directorio raíz y subcarpetas en busca de archivos CSV...';
         }
 
+        const invoke = (window.__TAURI__ && window.__TAURI__.core)
+            ? window.__TAURI__.core.invoke
+            : (window.__TAURI__ ? window.__TAURI__.invoke : null);
+
         try {
-            const resp = await fetch('/api/backtest/list_csvs');
-            if (!resp.ok) throw new Error('Servidor local no disponible');
-            const data = await resp.json();
-
-            if (!data.success || !data.files || data.files.length === 0) {
-                if (statusEl) statusEl.innerText = 'ℹ️ No se encontraron archivos .csv en el proyecto.';
-                return;
-            }
-
             let importados = 0;
-            for (const f of data.files) {
-                try {
-                    const fName = f.filename || f.name;
-                    if (!fName) continue;
-                    const readResp = await fetch(`/api/backtest/read_csv?file=${encodeURIComponent(fName)}&limit=50000`);
-                    if (readResp.ok) {
-                        const csvContent = await readResp.text();
-                        const candles = this.parseCSVData(csvContent, fName);
+            if (invoke) {
+                const files = await invoke('listar_csvs_locales');
+                if (!Array.isArray(files) || files.length === 0) {
+                    if (statusEl) statusEl.innerText = 'ℹ️ No se encontraron archivos .csv en el proyecto.';
+                    return;
+                }
+                for (const f of files) {
+                    try {
+                        if (!f.rel_path) continue;
+                        const csvContent = await invoke('leer_csv_local', { relPath: f.rel_path, maxLines: 50000 });
+                        const candles = this.parseCSVData(csvContent, f.filename || f.rel_path);
                         if (candles && candles.length >= 10) {
-                            this.registrarDatasetCSV(f.symbol || this.detectarSimboloDeNombre(fName), candles, fName);
+                            this.registrarDatasetCSV(f.symbol || this.detectarSimboloDeNombre(f.filename || f.rel_path), candles, f.filename || f.rel_path);
                             importados++;
                         }
-                    }
-                } catch(e) {}
+                    } catch (e) {}
+                }
+            } else {
+                const resp = await fetch('/api/backtest/list_csvs');
+                if (!resp.ok) throw new Error('Servidor local no disponible');
+                const data = await resp.json();
+
+                if (!data.success || !data.files || data.files.length === 0) {
+                    if (statusEl) statusEl.innerText = 'ℹ️ No se encontraron archivos .csv en el proyecto.';
+                    return;
+                }
+
+                for (const f of data.files) {
+                    try {
+                        const fName = f.filename || f.name;
+                        if (!fName) continue;
+                        const readResp = await fetch(`/api/backtest/read_csv?file=${encodeURIComponent(fName)}&limit=50000`);
+                        if (readResp.ok) {
+                            const csvContent = await readResp.text();
+                            const candles = this.parseCSVData(csvContent, fName);
+                            if (candles && candles.length >= 10) {
+                                this.registrarDatasetCSV(f.symbol || this.detectarSimboloDeNombre(fName), candles, fName);
+                                importados++;
+                            }
+                        }
+                    } catch(e) {}
+                }
             }
 
             if (statusEl) {
@@ -3695,6 +4793,9 @@ class StrategyTester {
     // =========================================================================
     getEstrategiaActiva() {
         if (!this.activeStrategyId) return null;
+        if (this.pineStrategies && this.pineStrategies.has(this.activeStrategyId)) {
+            return this.pineStrategies.get(this.activeStrategyId);
+        }
         if (this.customStrategies && this.customStrategies.has(this.activeStrategyId)) {
             return this.customStrategies.get(this.activeStrategyId);
         }
@@ -3708,18 +4809,25 @@ class StrategyTester {
     }
 
     onCandlesLoaded() {
-        // Ejecutar backtest automático cuando se cargan nuevas velas en la app principal
+        // Evitar recalcular en segundo plano mientras la pestaña de Backtesting no está activa
+        if (this.dom && this.dom.workspace && this.dom.workspace.classList && !this.dom.workspace.classList.contains('active')) {
+            this.needsRefresh = true;
+            return;
+        }
         this.ejecutarBacktest();
     }
 
     formatPrecio(price) {
+        if (typeof window !== 'undefined' && window.BacktestAnalytics && typeof window.BacktestAnalytics.formatPrecio === 'function') {
+            return window.BacktestAnalytics.formatPrecio(price);
+        }
         if (price === undefined || price === null || isNaN(price)) return '0.00';
         const absP = Math.abs(price);
         if (absP === 0) return '0.00';
-        if (absP < 0.0001) return price.toFixed(8);
-        if (absP < 0.01) return price.toFixed(6);
-        if (absP < 1) return price.toFixed(4);
-        return price.toFixed(2);
+        if (absP < 0.0001) return Number(price).toFixed(8);
+        if (absP < 0.01) return Number(price).toFixed(6);
+        if (absP < 20) return Number(price).toFixed(4);
+        return Number(price).toFixed(2);
     }
 
     // =========================================================================
@@ -3740,16 +4848,38 @@ class StrategyTester {
             return;
         }
 
-        const numIterations = parseInt(this.dom.mcInputIterations?.value) || 1000;
+        const numIterations = parseInt(this.dom.mcInputIterations?.value, 10) || 1000;
         const ruinLimitPct = parseFloat(this.dom.mcInputRuin?.value) || 10.0;
         const targetGoalPct = parseFloat(this.dom.mcInputTarget?.value) || 10.0;
         const initialCapital = this.executionProps.initialCapital || 10000;
+        const defaultMode = this.executionProps.orderType === 'fixed' ? 'fixed' : 'percent';
+        const mode = (this.dom.mcInputMode && this.dom.mcInputMode.value) ? this.dom.mcInputMode.value : defaultMode;
+
+        if (typeof window !== 'undefined' && window.BacktestAnalytics && typeof window.BacktestAnalytics.runMonteCarloSimulation === 'function') {
+            this.monteCarloResult = window.BacktestAnalytics.runMonteCarloSimulation(trades, {
+                numIterations,
+                ruinLimitPct,
+                targetGoalPct,
+                initialCapital,
+                mode
+            });
+            this.actualizarDOMMonteCarlo();
+            this.renderizarFanChart();
+            return;
+        }
 
         const ruinCapitalThreshold = initialCapital * (1 - ruinLimitPct / 100);
         const targetCapitalThreshold = initialCapital * (1 + targetGoalPct / 100);
 
-        const pnlSamples = trades.map(t => Number(t.profit) || 0);
-        const nSteps = pnlSamples.length;
+        const nSteps = trades.length;
+        let runCap = initialCapital;
+        const samples = trades.map(t => {
+            const pnl = Number(t.pnl !== undefined ? t.pnl : t.profit) || 0;
+            if (mode === 'fixed') return pnl;
+            const balBefore = Number.isFinite(t.cumulativeBalance) ? Math.max(1, t.cumulativeBalance - pnl) : Math.max(1, runCap);
+            runCap += pnl;
+            return Math.max(-0.99, pnl / balBefore);
+        });
 
         const allPaths = [];
         const finalEquities = [];
@@ -3763,6 +4893,7 @@ class StrategyTester {
             let currentEquity = initialCapital;
             let peakEquity = initialCapital;
             let maxDD = 0;
+            let stoppedOut = false;
             let hitRuin = false;
             let hitTarget = false;
 
@@ -3770,23 +4901,37 @@ class StrategyTester {
             stepEquities[0].push(currentEquity);
 
             for (let s = 0; s < nSteps; s++) {
-                const randIdx = Math.floor(Math.random() * nSteps);
-                currentEquity += pnlSamples[randIdx];
+                if (!stoppedOut) {
+                    const randIdx = Math.floor(Math.random() * nSteps);
+                    const sample = samples[randIdx];
+                    currentEquity = mode === 'fixed'
+                        ? Math.max(0, currentEquity + sample)
+                        : Math.max(0, currentEquity * (1 + sample));
+
+                    if (currentEquity > peakEquity) peakEquity = currentEquity;
+                    const dd = peakEquity > 0 ? ((peakEquity - currentEquity) / peakEquity) * 100 : 0;
+                    if (dd > maxDD) maxDD = dd;
+
+                    if (currentEquity <= ruinCapitalThreshold) {
+                        hitRuin = true;
+                        stoppedOut = true;
+                    } else if (!hitRuin && currentEquity >= targetCapitalThreshold) {
+                        hitTarget = true;
+                    }
+                }
                 path.push(currentEquity);
                 stepEquities[s + 1].push(currentEquity);
+            }
 
-                if (currentEquity > peakEquity) peakEquity = currentEquity;
-                const dd = peakEquity > 0 ? ((peakEquity - currentEquity) / peakEquity) * 100 : 0;
-                if (dd > maxDD) maxDD = dd;
-
-                if (currentEquity <= ruinCapitalThreshold) hitRuin = true;
-                if (currentEquity >= targetCapitalThreshold) hitTarget = true;
+            if (hitRuin) {
+                hitTarget = false;
+                hitRuinCount++;
+            } else if (hitTarget) {
+                hitTargetCount++;
             }
 
             finalEquities.push(currentEquity);
             maxDrawdowns.push(maxDD);
-            if (hitRuin) hitRuinCount++;
-            if (hitTarget) hitTargetCount++;
 
             if (iter < 80) {
                 allPaths.push(path);
@@ -4008,158 +5153,44 @@ class StrategyTester {
         }
 
         const stratName = result.strategy?.name || "Estrategia Cuantitativa";
-        const symbol = result.symbol || (result.symbols ? result.symbols.join(', ') : "MULTI");
-        const m = result.metrics || {};
-        const trades = result.trades || [];
         const timestamp = new Date().toISOString().replace(/[:.]/g, '-');
+        let html;
 
-        const initialCap = this.executionProps.initialCapital || 10000;
-        let runningCap = initialCap;
-        const equityPoints = [{ x: 0, y: initialCap }];
-
-        trades.forEach((t, i) => {
-            runningCap += (Number(t.profit) || 0);
-            equityPoints.push({ x: i + 1, y: runningCap });
-        });
-
-        const svgWidth = 800;
-        const svgHeight = 220;
-        const minE = Math.min(...equityPoints.map(p => p.y));
-        const maxE = Math.max(...equityPoints.map(p => p.y));
-        const eRange = (maxE - minE) || 1;
-
-        const ptsPolyline = equityPoints.map(p => {
-            const x = 40 + (p.x / equityPoints.length) * (svgWidth - 60);
-            const y = svgHeight - 20 - ((p.y - minE) / eRange) * (svgHeight - 40);
-            return `${x.toFixed(1)},${y.toFixed(1)}`;
-        }).join(' ');
-
-        const tradesRows = trades.slice(0, 200).map((t, idx) => `
-            <tr>
-                <td>${idx + 1}</td>
-                <td><span class="badge ${t.direction === 'long' ? 'buy' : 'sell'}">${(t.direction || 'BUY').toUpperCase()}</span></td>
-                <td>${t.symbol || symbol}</td>
-                <td>${t.entryTime ? new Date(t.entryTime * 1000).toLocaleString() : '-'}</td>
-                <td>${Number(t.entryPrice || 0).toFixed(2)}</td>
-                <td>${Number(t.exitPrice || 0).toFixed(2)}</td>
-                <td style="font-weight:bold; color:${(t.profit || 0) >= 0 ? '#089981' : '#f23645'};">
-                    ${(t.profit || 0) >= 0 ? '+' : ''}$${Number(t.profit || 0).toFixed(2)}
-                </td>
-            </tr>
-        `).join('');
-
-        const html = `<!DOCTYPE html>
-<html lang="es">
-<head>
-    <meta charset="UTF-8">
-    <title>QuantFactory Tear Sheet - ${stratName}</title>
-    <style>
-        body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, monospace; background: #0e1117; color: #d1d4dc; margin: 0; padding: 24px; }
-        .sheet-container { max-width: 1000px; margin: 0 auto; background: #131722; border: 1px solid #2a2e39; border-radius: 8px; padding: 28px; box-shadow: 0 12px 40px rgba(0,0,0,0.6); }
-        .sheet-header { display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 2px solid #2962ff; padding-bottom: 16px; margin-bottom: 20px; }
-        .sheet-title h1 { margin: 0; font-size: 22px; color: #fff; letter-spacing: 0.5px; }
-        .sheet-title p { margin: 4px 0 0; font-size: 13px; color: #787b86; }
-        .btn-print { background: #2962ff; color: #fff; border: none; padding: 8px 16px; border-radius: 4px; font-weight: bold; cursor: pointer; }
-        .btn-print:hover { background: #1e4bd8; }
-        .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; margin-bottom: 24px; }
-        .kpi-card { background: #181c27; border: 1px solid #2a2e39; border-radius: 6px; padding: 12px 14px; }
-        .kpi-title { font-size: 11px; text-transform: uppercase; color: #787b86; margin-bottom: 4px; }
-        .kpi-val { font-size: 18px; font-weight: bold; font-family: monospace; color: #fff; }
-        .chart-box { background: #181c27; border: 1px solid #2a2e39; border-radius: 6px; padding: 16px; margin-bottom: 24px; }
-        .chart-title { font-size: 13px; font-weight: bold; color: #fff; margin-bottom: 12px; }
-        table { width: 100%; border-collapse: collapse; font-size: 11px; font-family: monospace; }
-        th, td { padding: 8px 10px; text-align: left; border-bottom: 1px solid #2a2e39; }
-        th { background: #1c2130; color: #787b86; font-size: 10px; text-transform: uppercase; }
-        .badge { padding: 2px 6px; border-radius: 3px; font-size: 9px; font-weight: bold; }
-        .badge.buy { background: rgba(8,153,129,0.2); color: #089981; }
-        .badge.sell { background: rgba(242,54,69,0.2); color: #f23645; }
-        @media print {
-            body { background: #fff; color: #000; padding: 0; }
-            .sheet-container { border: none; box-shadow: none; padding: 0; }
-            .btn-print { display: none; }
-            .kpi-card, .chart-box { border: 1px solid #ccc; background: #fafafa; }
-            .kpi-val, .sheet-title h1, .chart-title { color: #000; }
+        if (typeof window !== 'undefined' && window.BacktestAnalytics && typeof window.BacktestAnalytics.buildTearSheetHTML === 'function') {
+            html = window.BacktestAnalytics.buildTearSheetHTML(result, this.executionProps);
+        } else {
+            const symbol = result.symbol || (result.symbols ? result.symbols.join(', ') : "MULTI");
+            const m = result.metrics || {};
+            const trades = result.trades || [];
+            const initialCap = this.executionProps.initialCapital || 10000;
+            let runningCap = initialCap;
+            const equityPoints = [{ x: 0, y: initialCap }];
+            trades.forEach((t, i) => {
+                runningCap += (Number(t.pnl !== undefined ? t.pnl : t.profit) || 0);
+                equityPoints.push({ x: i + 1, y: runningCap });
+            });
+            const svgWidth = 800;
+            const svgHeight = 220;
+            const minE = Math.min(...equityPoints.map(p => p.y));
+            const maxE = Math.max(...equityPoints.map(p => p.y));
+            const eRange = (maxE - minE) || 1;
+            const ptsPolyline = equityPoints.map(p => {
+                const x = 40 + (p.x / equityPoints.length) * (svgWidth - 60);
+                const y = svgHeight - 20 - ((p.y - minE) / eRange) * (svgHeight - 40);
+                return `${x.toFixed(1)},${y.toFixed(1)}`;
+            }).join(' ');
+            const tradesRows = trades.slice(0, 200).map((t, idx) => {
+                const pnlVal = Number(t.pnl !== undefined ? t.pnl : t.profit) || 0;
+                const isLong = (t.type === 'LONG' || t.direction === 'long' || t.direction === 'LONG');
+                return `<tr><td>${idx + 1}</td><td>${isLong ? 'LONG' : 'SHORT'}</td><td>${t.symbol || symbol}</td><td>-</td><td>${this.formatPrecio(t.entryPrice)}</td><td>${this.formatPrecio(t.exitPrice)}</td><td>$${pnlVal.toFixed(2)}</td></tr>`;
+            }).join('');
+            const sharpeV = Number(m.sharpeRatio !== undefined ? m.sharpeRatio : (m.sharpe || 0));
+            const sortinoV = Number(m.sortinoRatio !== undefined ? m.sortinoRatio : (m.sortino || 0));
+            const maxDDUsd = Number(m.maxDrawdownUSD !== undefined ? m.maxDrawdownUSD : (m.maxDrawdown || 0));
+            const winCnt = Number(m.winningTrades !== undefined ? m.winningTrades : (m.winTrades || 0));
+            const expV = Number(m.expectancy !== undefined ? m.expectancy : (m.avgTrade || 0));
+            html = `<!DOCTYPE html><html lang="es"><head><meta charset="UTF-8"><title>QuantVisor Tear Sheet - ${stratName}</title></head><body><h1>${stratName}</h1><p>Sharpe: ${sharpeV.toFixed(2)} Sortino: ${sortinoV.toFixed(2)} MaxDD: $${maxDDUsd.toFixed(2)} Wins: ${winCnt} Expectancy: $${expV.toFixed(2)}</p><svg viewBox="0 0 ${svgWidth} ${svgHeight}"><polyline fill="none" stroke="#2962ff" stroke-width="2" points="${ptsPolyline}"/></svg><table><tbody>${tradesRows}</tbody></table></body></html>`;
         }
-    </style>
-</head>
-<body>
-    <div class="sheet-container">
-        <div class="sheet-header">
-            <div class="sheet-title">
-                <h1>📊 QuantFactory Institutional Tear Sheet</h1>
-                <p>Estrategia: <strong>${stratName}</strong> | Símbolo: <strong>${symbol}</strong> | Generado: ${new Date().toLocaleString()}</p>
-            </div>
-            <button class="btn-print" onclick="window.print()">Imprimir / Guardar PDF</button>
-        </div>
-
-        <div class="kpi-grid">
-            <div class="kpi-card">
-                <div class="kpi-title">Ganancia Neta</div>
-                <div class="kpi-val" style="color: ${(m.netProfit || 0) >= 0 ? '#089981' : '#f23645'};">
-                    ${(m.netProfit || 0) >= 0 ? '+' : ''}$${Number(m.netProfit || 0).toFixed(2)} (${Number(m.returnPct || 0).toFixed(2)}%)
-                </div>
-            </div>
-            <div class="kpi-card">
-                <div class="kpi-title">Profit Factor</div>
-                <div class="kpi-val">${Number(m.profitFactor || 0).toFixed(2)}</div>
-            </div>
-            <div class="kpi-card">
-                <div class="kpi-title">Sharpe Ratio</div>
-                <div class="kpi-val">${Number(m.sharpeRatio || 0).toFixed(2)}</div>
-            </div>
-            <div class="kpi-card">
-                <div class="kpi-title">Sortino Ratio</div>
-                <div class="kpi-val">${Number(m.sortinoRatio || 0).toFixed(2)}</div>
-            </div>
-            <div class="kpi-card">
-                <div class="kpi-title">Max Drawdown</div>
-                <div class="kpi-val" style="color: #f23645;">
-                    -${Number(m.maxDrawdownPct || 0).toFixed(2)}% ($${Number(m.maxDrawdown || 0).toFixed(2)})
-                </div>
-            </div>
-            <div class="kpi-card">
-                <div class="kpi-title">Win Rate</div>
-                <div class="kpi-val">${Number(m.winRate || 0).toFixed(1)}% (${m.winTrades || 0}/${m.totalTrades || trades.length})</div>
-            </div>
-            <div class="kpi-card">
-                <div class="kpi-title">Expectancy</div>
-                <div class="kpi-val">$${Number(m.expectancy || 0).toFixed(2)}</div>
-            </div>
-            <div class="kpi-card">
-                <div class="kpi-title">Total Operaciones</div>
-                <div class="kpi-val">${trades.length}</div>
-            </div>
-        </div>
-
-        <div class="chart-box">
-            <div class="chart-title">Curva de Capital (Cumulative Equity)</div>
-            <svg viewBox="0 0 ${svgWidth} ${svgHeight}" style="width: 100%; height: auto; display: block;">
-                <polyline fill="none" stroke="#2962ff" stroke-width="2.5" points="${ptsPolyline}" />
-            </svg>
-        </div>
-
-        <div class="chart-box">
-            <div class="chart-title">Trade Blotter (Operaciones Ejecutadas)</div>
-            <table>
-                <thead>
-                    <tr>
-                        <th>#</th>
-                        <th>Tipo</th>
-                        <th>Símbolo</th>
-                        <th>Fecha Entrada</th>
-                        <th>Precio Entrada</th>
-                        <th>Precio Salida</th>
-                        <th>PnL ($)</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    ${tradesRows}
-                </tbody>
-            </table>
-        </div>
-    </div>
-</body>
-</html>`;
 
         const blob = new Blob([html], { type: 'text/html;charset=utf-8' });
         const url = URL.createObjectURL(blob);
@@ -4171,10 +5202,549 @@ class StrategyTester {
         document.body.removeChild(a);
         URL.revokeObjectURL(url);
     }
+
+    // =========================================================================
+    // LABORATORIO CUANTITATIVO AVANZADO (PROPUESTA C)
+    // =========================================================================
+    cambiarVistaQuantLab(viewId) {
+        this.activeQuantLabView = viewId;
+        if (this.dom.qlabSubtabBtns) {
+            this.dom.qlabSubtabBtns.forEach(btn => {
+                btn.classList.toggle('active', btn.getAttribute('data-qlab-view') === viewId);
+            });
+        }
+        if (this.dom.qlabPanels) {
+            this.dom.qlabPanels.forEach(panel => {
+                panel.classList.toggle('active', panel.id === viewId);
+            });
+        }
+        if (viewId === 'qlab-view-compare') {
+            setTimeout(() => this.renderizarComparadorSnapshots(), 40);
+        }
+    }
+
+    poblarControlesQuantLab() {
+        const ql = (typeof window !== 'undefined' && window.BacktestQuantLab) ? window.BacktestQuantLab : null;
+        if (!ql || !this.dom.qlabParamX || !this.dom.qlabParamY) return;
+        const strat = this.getEstrategiaActiva();
+        const optParams = ql.getOptimizableParams(strat);
+        if (optParams.length === 0) {
+            this.dom.qlabParamX.innerHTML = '<option value="">Sin parámetros numéricos</option>';
+            this.dom.qlabParamY.innerHTML = '<option value="">Sin parámetros numéricos</option>';
+            return;
+        }
+        const optsHtml = optParams.map(p => `<option value="${p.key}">${this.formatearEtiquetaParametro(p.key)}</option>`).join('');
+        this.dom.qlabParamX.innerHTML = optsHtml;
+        this.dom.qlabParamY.innerHTML = optsHtml;
+        this.dom.qlabParamX.value = optParams[0].key;
+        this.dom.qlabParamY.value = optParams[optParams.length > 1 ? 1 : 0].key;
+        this.sincronizarRangosParamQuantLab('x');
+        this.sincronizarRangosParamQuantLab('y');
+    }
+
+    sincronizarRangosParamQuantLab(axis) {
+        const ql = (typeof window !== 'undefined' && window.BacktestQuantLab) ? window.BacktestQuantLab : null;
+        if (!ql) return;
+        const strat = this.getEstrategiaActiva();
+        const optParams = ql.getOptimizableParams(strat);
+        const sel = axis === 'x' ? this.dom.qlabParamX : this.dom.qlabParamY;
+        const minEl = axis === 'x' ? this.dom.qlabXMin : this.dom.qlabYMin;
+        const maxEl = axis === 'x' ? this.dom.qlabXMax : this.dom.qlabYMax;
+        const stepsEl = axis === 'x' ? this.dom.qlabXSteps : this.dom.qlabYSteps;
+        if (!sel || !minEl || !maxEl) return;
+        const found = optParams.find(p => p.key === sel.value);
+        if (!found) return;
+        minEl.value = found.defaultMin;
+        maxEl.value = found.defaultMax;
+        if (stepsEl && !stepsEl.value) stepsEl.value = found.defaultSteps;
+    }
+
+    async obtenerMapaVelasMultiActivo() {
+        const strat = this.getEstrategiaActiva();
+        let syms = [];
+        if (this.dom.btMultiSymbolsInput && this.dom.btMultiSymbolsInput.value.trim()) {
+            syms = this.dom.btMultiSymbolsInput.value.split(',').map(s => s.trim().toUpperCase()).filter(Boolean);
+        }
+        if (syms.length === 0 && strat && Array.isArray(strat.symbols) && strat.symbols.length > 0) {
+            syms = strat.symbols.slice();
+        }
+        if (syms.length === 0) syms = (this.multiAssetSymbols || ['BTC-USD', 'ETH-USD', 'XAUUSD']).slice();
+
+        const curTf = (this.dom.selectTf ? this.dom.selectTf.value : null) || window.currentInterval || '1h';
+        const existing = this.multiAssetCandlesMap || {};
+        const outMap = {};
+        for (const sym of syms) {
+            if (Array.isArray(existing[sym]) && existing[sym].length >= 30) {
+                outMap[sym] = existing[sym];
+            } else {
+                const raw = await this.obtenerVelasParaSimbolo(sym, curTf);
+                const sliced = this.aplicarFiltroRangoCandles(raw);
+                if (Array.isArray(sliced) && sliced.length >= 30) {
+                    outMap[sym] = sliced;
+                }
+            }
+        }
+        return outMap;
+    }
+
+    evaluarCarteraMultiActivo(candlesBySym, strat, initCap = 10000, timeWindow = null) {
+        const entries = Object.entries(candlesBySym || {}).filter(([, arr]) => Array.isArray(arr) && arr.length >= 20);
+        if (entries.length === 0) {
+            return this.calcularMetricas([], initCap, initCap, 0, 0);
+        }
+        const capPerSym = initCap / entries.length;
+        const allTrades = [];
+
+        for (const [sym, fullArr] of entries) {
+            let sub = fullArr;
+            if (timeWindow && Number.isFinite(timeWindow.startTime) && Number.isFinite(timeWindow.endTime)) {
+                const byTime = fullArr.filter(c => c.time >= timeWindow.startTime && c.time <= timeWindow.endTime);
+                if (byTime.length >= 15) {
+                    sub = byTime;
+                } else if (Number.isFinite(timeWindow.ratioStart) && Number.isFinite(timeWindow.ratioEnd)) {
+                    const i0 = Math.max(0, Math.floor(timeWindow.ratioStart * fullArr.length));
+                    const i1 = Math.min(fullArr.length, Math.max(i0 + 10, Math.ceil(timeWindow.ratioEnd * fullArr.length)));
+                    sub = fullArr.slice(i0, i1);
+                }
+            }
+            if (!sub || sub.length < 15) continue;
+            const sim = this.simularTradesParaVelas(sub, strat, sym, capPerSym);
+            if (sim && Array.isArray(sim.trades)) {
+                allTrades.push(...sim.trades);
+            }
+        }
+
+        if (allTrades.length === 0) {
+            return this.calcularMetricas([], initCap, initCap, 0, 0);
+        }
+
+        allTrades.sort((a, b) => (a.exitTime || 0) - (b.exitTime || 0));
+        let bal = initCap;
+        let peak = bal;
+        let maxDDUSD = 0;
+        let maxDDPct = 0;
+        for (const tr of allTrades) {
+            bal += tr.pnl;
+            if (bal > peak) peak = bal;
+            const dd = peak - bal;
+            const ddPct = peak > 0 ? (dd / peak) * 100 : 0;
+            if (dd > maxDDUSD) maxDDUSD = dd;
+            if (ddPct > maxDDPct) maxDDPct = ddPct;
+        }
+        return this.calcularMetricas(allTrades, initCap, bal, maxDDUSD, maxDDPct);
+    }
+
+    async ejecutarOptimizacionGrid() {
+        const ql = (typeof window !== 'undefined' && window.BacktestQuantLab) ? window.BacktestQuantLab : null;
+        const strat = this.getEstrategiaActiva();
+        if (!ql || !strat) return;
+
+        let multiMap = null;
+        if (this.isMultiAsset) {
+            multiMap = await this.obtenerMapaVelasMultiActivo();
+        }
+        const multiCount = multiMap ? Object.keys(multiMap).length : 0;
+        const isMultiPortfolio = !!(this.isMultiAsset && multiCount > 1);
+
+        let candles = isMultiPortfolio
+            ? Object.values(multiMap).reduce((a, b) => (b.length > a.length ? b : a), [])
+            : ((this.lastBacktestResult && Array.isArray(this.lastBacktestResult.candles) && this.lastBacktestResult.candles.length >= 30)
+                ? this.lastBacktestResult.candles : this.currentCandles);
+        if (!candles || candles.length < 30) {
+            const sym = (this.dom.selectSymbol ? this.dom.selectSymbol.value : null) || 'BTC-USD';
+            candles = await this.obtenerVelasParaSimbolo(sym);
+        }
+        if (!candles || candles.length < 30) {
+            alert('⚠️ Se requieren al menos 30 velas cargadas para optimizar parámetros.');
+            return;
+        }
+
+        const optParams = ql.getOptimizableParams(strat);
+        const paramX = (this.dom.qlabParamX && this.dom.qlabParamX.value) || (optParams[0] && optParams[0].key);
+        const paramY = (this.dom.qlabParamY && this.dom.qlabParamY.value) || (optParams[1] ? optParams[1].key : paramX);
+        if (!paramX || !paramY) return;
+
+        const metaX = optParams.find(p => p.key === paramX) || { defaultMin: 5, defaultMax: 30, isInteger: true };
+        const metaY = optParams.find(p => p.key === paramY) || { defaultMin: 20, defaultMax: 60, isInteger: true };
+        const xValues = ql.generateParamRange(
+            this.dom.qlabXMin ? parseFloat(this.dom.qlabXMin.value) : metaX.defaultMin,
+            this.dom.qlabXMax ? parseFloat(this.dom.qlabXMax.value) : metaX.defaultMax,
+            this.dom.qlabXSteps ? parseInt(this.dom.qlabXSteps.value, 10) : 5,
+            metaX.isInteger
+        );
+        const yValues = ql.generateParamRange(
+            this.dom.qlabYMin ? parseFloat(this.dom.qlabYMin.value) : metaY.defaultMin,
+            this.dom.qlabYMax ? parseFloat(this.dom.qlabYMax.value) : metaY.defaultMax,
+            this.dom.qlabYSteps ? parseInt(this.dom.qlabYSteps.value, 10) : 5,
+            metaY.isInteger
+        );
+        const metricKey = (this.dom.qlabMetric && this.dom.qlabMetric.value) || 'sharpe';
+
+        const invoke = (window.__TAURI__ && window.__TAURI__.core)
+            ? window.__TAURI__.core.invoke
+            : (window.__TAURI__ ? window.__TAURI__.invoke : null);
+        const rustX = ql.mapJsParamToRustName(paramX);
+        const rustY = ql.mapJsParamToRustName(paramY);
+        const baseRustCfg = invoke ? this.construirRustConfig(strat, this.executionProps) : null;
+
+        let gridRes = null;
+        if (invoke && baseRustCfg && rustX && rustY && !strat.isPine && !isMultiPortfolio) {
+            try {
+                const rawRustGrid = await invoke('ejecutar_optimizacion_grid', {
+                    request: {
+                        base_config: baseRustCfg,
+                        param_x: { name: rustX, values: xValues },
+                        param_y: { name: rustY, values: yValues },
+                        metric: metricKey
+                    },
+                    candles
+                });
+                if (rawRustGrid && Array.isArray(rawRustGrid.cells)) {
+                    gridRes = Object.assign({}, rawRustGrid, {
+                        param_x_name: paramX,
+                        param_y_name: paramY,
+                        engine: 'Rust Nativo'
+                    });
+                }
+            } catch (err) {
+                console.warn('Fallback Grid Optimizer JS:', err);
+            }
+        }
+
+        if (!gridRes) {
+            const sym = (this.dom.selectSymbol ? this.dom.selectSymbol.value : null) || 'BTC-USD';
+            const initCap = this.executionProps.initialCapital || 10000;
+            gridRes = ql.runGridSearchJS(candles, strat, (cSlice, tStrat) => {
+                if (isMultiPortfolio) {
+                    return this.evaluarCarteraMultiActivo(multiMap, tStrat, initCap);
+                }
+                const sim = this.simularTradesParaVelas(cSlice, tStrat, sym, initCap);
+                return this.calcularMetricas(sim.trades, initCap, sim.finalCapital, sim.maxDrawdownUSD, sim.maxDrawdownPct, sim.equityCurve);
+            }, {
+                paramXName: paramX,
+                paramYName: paramY,
+                xValues,
+                yValues,
+                metric: metricKey
+            });
+            gridRes.engine = isMultiPortfolio
+                ? `Motor JS (Multi-Activo · ${multiCount} activos)`
+                : 'Motor JS';
+        }
+
+        this.lastGridResult = gridRes;
+        this.renderizarHeatmapGrid();
+    }
+
+    renderizarHeatmapGrid() {
+        const res = this.lastGridResult;
+        const container = this.dom.qlabGridHeatmap;
+        const banner = this.dom.qlabGridBestBanner;
+        if (!res || !container) return;
+
+        if (!res.cells || res.cells.length === 0) {
+            if (banner) banner.style.display = 'none';
+            container.innerHTML = '<div style="padding:16px; color:var(--text-muted); font-size:12px;">Sin resultados de optimización.</div>';
+            return;
+        }
+
+        const best = res.best;
+        const xLabel = this.formatearEtiquetaParametro(res.param_x_name);
+        const yLabel = this.formatearEtiquetaParametro(res.param_y_name);
+
+        if (banner && best) {
+            banner.style.display = 'flex';
+            banner.innerHTML = `
+                <div>
+                    <strong>Óptimo (${res.engine || 'JS'}):</strong>
+                    ${xLabel}=<strong>${best.x_val}</strong>, ${yLabel}=<strong>${best.y_val}</strong> ·
+                    Score ${best.score.toFixed(2)} · Retorno ${best.return_pct >= 0 ? '+' : ''}${best.return_pct.toFixed(2)}% · PF ${best.profit_factor.toFixed(2)} (${best.total_trades} trades)
+                </div>
+                <button type="button" id="btn-qlab-apply-best" class="bt-btn primary" style="padding:3px 10px; font-size:11px;">Aplicar Óptimo</button>
+            `;
+            const applyBtn = document.getElementById('btn-qlab-apply-best');
+            if (applyBtn) {
+                applyBtn.onclick = () => this.aplicarParametrosOptimos(res.param_x_name, best.x_val, res.param_y_name, best.y_val);
+            }
+        }
+
+        const scores = res.cells.filter(c => c.total_trades > 0).map(c => c.score);
+        const maxScore = scores.length ? Math.max(...scores) : 1;
+        const minScore = scores.length ? Math.min(...scores) : 0;
+
+        const rows = res.y_values.map((yVal, yi) => {
+            const cellsHtml = res.x_values.map((xVal, xi) => {
+                const idx = yi * res.x_values.length + xi;
+                const c = res.cells[idx];
+                if (!c || c.total_trades === 0) {
+                    return `<td class="qlab-cell" style="color:#555a66; background:#141824;" title="Combinación inválida o sin trades">—</td>`;
+                }
+                const isBest = best && c.x_val === best.x_val && c.y_val === best.y_val;
+                const intensity = maxScore > minScore ? Math.max(0.12, Math.min(0.45, ((c.score - minScore) / (maxScore - minScore)) * 0.35 + 0.1)) : 0.18;
+                const bg = c.return_pct >= 0
+                    ? `rgba(8, 153, 129, ${intensity.toFixed(2)})`
+                    : `rgba(242, 54, 69, ${intensity.toFixed(2)})`;
+                const txtColor = c.return_pct >= 0 ? '#a6f4d8' : '#ffb4bc';
+                return `
+                    <td class="qlab-cell${isBest ? ' best' : ''}" data-opt-x="${c.x_val}" data-opt-y="${c.y_val}"
+                        style="background:${bg}; color:${txtColor};"
+                        title="${xLabel}=${c.x_val}, ${yLabel}=${c.y_val} | Ret: ${c.return_pct.toFixed(2)}% | PF: ${c.profit_factor.toFixed(2)} | DD: -${c.max_drawdown_pct.toFixed(2)}% (${c.total_trades} tr)">
+                        <div>${c.score.toFixed(2)}</div>
+                        <div style="font-size:9px; opacity:0.85;">${c.return_pct >= 0 ? '+' : ''}${c.return_pct.toFixed(1)}%</div>
+                    </td>
+                `;
+            }).join('');
+            return `<tr><th>${yLabel}: ${yVal}</th>${cellsHtml}</tr>`;
+        }).join('');
+
+        container.innerHTML = `
+            <table class="qlab-grid-table">
+                <thead><tr><th>${yLabel} \\ ${xLabel}</th>${res.x_values.map(x => `<th>${x}</th>`).join('')}</tr></thead>
+                <tbody>${rows}</tbody>
+            </table>
+        `;
+
+        if (!container._hasGridClickDelegate) {
+            container._hasGridClickDelegate = true;
+            container.addEventListener('click', (e) => {
+                const td = e.target && e.target.closest ? e.target.closest('td.qlab-cell[data-opt-x]') : null;
+                if (!td || !this.lastGridResult) return;
+                const xv = parseFloat(td.getAttribute('data-opt-x'));
+                const yv = parseFloat(td.getAttribute('data-opt-y'));
+                if (Number.isFinite(xv) && Number.isFinite(yv)) {
+                    this.aplicarParametrosOptimos(this.lastGridResult.param_x_name, xv, this.lastGridResult.param_y_name, yv);
+                }
+            });
+        }
+    }
+
+    aplicarParametrosOptimos(paramX, xVal, paramY, yVal) {
+        const strat = this.getEstrategiaActiva();
+        if (!strat) return;
+        if (!strat.params) strat.params = {};
+        if (paramX && Number.isFinite(xVal)) strat.params[paramX] = xVal;
+        if (paramY && Number.isFinite(yVal)) strat.params[paramY] = yVal;
+        this.monteCarloResult = null;
+        this.renderizarFormularioPropiedades();
+        this.ejecutarBacktest();
+    }
+
+    async ejecutarWalkForward() {
+        const ql = (typeof window !== 'undefined' && window.BacktestQuantLab) ? window.BacktestQuantLab : null;
+        const strat = this.getEstrategiaActiva();
+        if (!ql || !strat) return;
+
+        let multiMap = null;
+        if (this.isMultiAsset) {
+            multiMap = await this.obtenerMapaVelasMultiActivo();
+        }
+        const multiCount = multiMap ? Object.keys(multiMap).length : 0;
+        const isMultiPortfolio = !!(this.isMultiAsset && multiCount > 1);
+
+        let candles = isMultiPortfolio
+            ? Object.values(multiMap).reduce((a, b) => (b.length > a.length ? b : a), [])
+            : ((this.lastBacktestResult && Array.isArray(this.lastBacktestResult.candles) && this.lastBacktestResult.candles.length >= 60)
+                ? this.lastBacktestResult.candles : this.currentCandles);
+        if (!candles || candles.length < 60) {
+            const sym = (this.dom.selectSymbol ? this.dom.selectSymbol.value : null) || 'BTC-USD';
+            candles = await this.obtenerVelasParaSimbolo(sym);
+        }
+        const sym = (this.dom.selectSymbol ? this.dom.selectSymbol.value : null) || 'BTC-USD';
+        const initCap = this.executionProps.initialCapital || 10000;
+        const folds = this.dom.qlabWfaFolds ? parseInt(this.dom.qlabWfaFolds.value, 10) : 4;
+        const trainPct = this.dom.qlabWfaTrainPct ? parseFloat(this.dom.qlabWfaTrainPct.value) : 70;
+        const metricKey = (this.dom.qlabMetric && this.dom.qlabMetric.value) || 'sharpe';
+
+        this.lastWfaResult = ql.runWalkForwardAnalysis(candles, strat, (cSlice, tStrat) => {
+            if (isMultiPortfolio && cSlice && cSlice.length > 0) {
+                const startT = cSlice[0].time;
+                const endT = cSlice[cSlice.length - 1].time;
+                const i0 = Math.max(0, candles.findIndex(x => x.time >= startT));
+                const ratioStart = candles.length > 0 ? (i0 / candles.length) : 0;
+                const ratioEnd = candles.length > 0 ? Math.min(1, (i0 + cSlice.length) / candles.length) : 1;
+                return this.evaluarCarteraMultiActivo(multiMap, tStrat, initCap, {
+                    startTime: startT,
+                    endTime: endT,
+                    ratioStart,
+                    ratioEnd
+                });
+            }
+            const sim = this.simularTradesParaVelas(cSlice, tStrat, sym, initCap);
+            return this.calcularMetricas(sim.trades, initCap, sim.finalCapital, sim.maxDrawdownUSD, sim.maxDrawdownPct, sim.equityCurve);
+        }, { folds, trainPct, metric: metricKey });
+
+        if (this.lastWfaResult) {
+            this.lastWfaResult.engine = isMultiPortfolio
+                ? `Motor JS (Multi-Activo · ${multiCount} activos)`
+                : 'Motor JS';
+        }
+        this.renderizarResultadosWFA();
+    }
+
+    renderizarResultadosWFA() {
+        const res = this.lastWfaResult;
+        const tbody = this.dom.qlabWfaTableBody;
+        const sumEl = this.dom.qlabWfaSummary;
+        if (!res || !tbody) return;
+
+        if (sumEl) {
+            const cls = res.verdict === 'APROBADA' ? 'robusta' : (res.verdict === 'MODERADA' ? 'estable' : (res.verdict === 'SOBREAJUSTADA' ? 'sobreajustada' : 'insuficiente'));
+            sumEl.innerHTML = `
+                IS Avg: <strong>${res.avgIsReturnPct >= 0 ? '+' : ''}${res.avgIsReturnPct.toFixed(2)}%</strong> ·
+                OOS Avg: <strong style="color:${res.avgOosReturnPct >= 0 ? '#089981' : '#f23645'};">${res.avgOosReturnPct >= 0 ? '+' : ''}${res.avgOosReturnPct.toFixed(2)}%</strong> ·
+                Eficiencia: <strong>${(res.efficiencyRatio * 100).toFixed(0)}%</strong>
+                <span class="bt-oos-verdict ${cls}" style="margin-left:6px;">${res.verdict}</span>
+            `;
+        }
+
+        if (!res.folds || res.folds.length === 0) {
+            tbody.innerHTML = `<tr><td colspan="9" style="padding:16px; color:var(--text-muted);">${res.verdictLabel || 'Sin datos suficientes.'}</td></tr>`;
+            return;
+        }
+
+        tbody.innerHTML = res.folds.map(f => `
+            <tr>
+                <td style="font-weight:700; color:#fff;">#${f.fold}</td>
+                <td>${f.isBars} / ${f.oosBars}</td>
+                <td>${f.paramXName || '-'}=${f.bestX}${f.paramYName && f.paramYName !== f.paramXName ? `, ${f.paramYName}=${f.bestY}` : ''}</td>
+                <td class="${f.isReturnPct >= 0 ? 'pnl-pos' : 'pnl-neg'}">${f.isReturnPct >= 0 ? '+' : ''}${f.isReturnPct.toFixed(2)}%</td>
+                <td>${f.isProfitFactor.toFixed(2)}</td>
+                <td>${f.oosTrades}</td>
+                <td class="${f.oosReturnPct >= 0 ? 'pnl-pos' : 'pnl-neg'}" style="font-weight:700;">${f.oosReturnPct >= 0 ? '+' : ''}${f.oosReturnPct.toFixed(2)}%</td>
+                <td>${f.oosProfitFactor.toFixed(2)}</td>
+                <td class="pnl-neg">-${f.oosMaxDDPct.toFixed(2)}%</td>
+            </tr>
+        `).join('');
+    }
+
+    guardarSnapshotActual() {
+        const ql = (typeof window !== 'undefined' && window.BacktestQuantLab) ? window.BacktestQuantLab : null;
+        if (!ql || !this.lastBacktestResult) {
+            alert('⚠️ Ejecuta primero un backtest antes de guardar un snapshot.');
+            return null;
+        }
+        const idx = this.comparisonSnapshots.length + 1;
+        const sName = (this.lastBacktestResult.strategy && this.lastBacktestResult.strategy.name) || 'Corrida';
+        const snap = ql.createSnapshot(`#${idx} ${sName}`, this.lastBacktestResult, this.executionProps);
+        if (this.comparisonSnapshots.length >= 4) {
+            this.comparisonSnapshots.shift();
+        }
+        this.comparisonSnapshots.push(snap);
+        if (this.dom.qlabSnapCount) {
+            this.dom.qlabSnapCount.textContent = `(${this.comparisonSnapshots.length})`;
+        }
+        this.renderizarComparadorSnapshots();
+        return snap;
+    }
+
+    renderizarComparadorSnapshots() {
+        const ql = (typeof window !== 'undefined' && window.BacktestQuantLab) ? window.BacktestQuantLab : null;
+        if (ql && this.dom.qlabCompareCanvas) {
+            ql.renderComparisonChart(this.dom.qlabCompareCanvas, this.comparisonSnapshots);
+        }
+        const tbody = this.dom.qlabCompareTableBody;
+        if (!tbody) return;
+        if (this.comparisonSnapshots.length === 0) {
+            tbody.innerHTML = '<tr><td colspan="8" style="padding:14px; color:var(--text-muted);">Sin snapshots guardados todavía.</td></tr>';
+            return;
+        }
+        const esc = (v) => (typeof window !== 'undefined' && window.BacktestAnalytics)
+            ? window.BacktestAnalytics.escapeHtml(v)
+            : String(v || '').replace(/[<>"'&]/g, '');
+
+        tbody.innerHTML = this.comparisonSnapshots.map(s => {
+            const m = s.metrics || {};
+            const ret = Number(m.returnPct) || 0;
+            return `
+                <tr>
+                    <td style="font-weight:700; color:#fff; text-align:left; padding-left:8px;">${esc(s.label)}</td>
+                    <td>${esc(s.symbol)}</td>
+                    <td>${m.totalTrades || 0}</td>
+                    <td class="${ret >= 0 ? 'pnl-pos' : 'pnl-neg'}" style="font-weight:700;">${ret >= 0 ? '+' : ''}${ret.toFixed(2)}%</td>
+                    <td>${(Number(m.profitFactor) || 0).toFixed(2)}</td>
+                    <td>${(Number(m.sharpe) || 0).toFixed(2)}</td>
+                    <td class="pnl-neg">-${(Number(m.maxDrawdownPct) || 0).toFixed(2)}%</td>
+                    <td>
+                        <button type="button" class="btn-table-action" data-snap-act="restore" data-snap-id="${esc(s.id)}">Restaurar</button>
+                        <button type="button" class="btn-table-action" data-snap-act="delete" data-snap-id="${esc(s.id)}" style="background:#f23645; margin-left:4px;">✕</button>
+                    </td>
+                </tr>
+            `;
+        }).join('');
+
+        if (!tbody._hasSnapDelegate) {
+            tbody._hasSnapDelegate = true;
+            tbody.addEventListener('click', (e) => {
+                const btn = e.target && e.target.closest ? e.target.closest('button[data-snap-act]') : null;
+                if (!btn) return;
+                const act = btn.getAttribute('data-snap-act');
+                const id = btn.getAttribute('data-snap-id');
+                if (act === 'restore') this.restaurarSnapshot(id);
+                else if (act === 'delete') this.eliminarSnapshot(id);
+            });
+        }
+    }
+
+    restaurarSnapshot(snapId) {
+        const snap = this.comparisonSnapshots.find(s => s.id === snapId);
+        if (!snap) return;
+        this.activeStrategyId = snap.strategyId;
+        const strat = this.getEstrategiaActiva();
+        if (strat) {
+            strat.params = JSON.parse(JSON.stringify(snap.params || {}));
+        }
+        if (this.dom.selectStrategyTester) this.dom.selectStrategyTester.value = snap.strategyId;
+        if (this.dom.selectStrategyTop) this.dom.selectStrategyTop.value = snap.strategyId;
+        this.renderizarFormularioPropiedades();
+        this.poblarControlesQuantLab();
+        this.ejecutarBacktest();
+    }
+
+    eliminarSnapshot(snapId) {
+        this.comparisonSnapshots = this.comparisonSnapshots.filter(s => s.id !== snapId);
+        if (this.dom.qlabSnapCount) {
+            this.dom.qlabSnapCount.textContent = `(${this.comparisonSnapshots.length})`;
+        }
+        this.renderizarComparadorSnapshots();
+    }
+
+    enviarEstrategiaAMT5() {
+        const ql = (typeof window !== 'undefined' && window.BacktestQuantLab) ? window.BacktestQuantLab : null;
+        const strat = this.getEstrategiaActiva();
+        if (!ql || !strat) return null;
+
+        const sym = (this.dom.selectSymbol ? this.dom.selectSymbol.value : null) || 'BTC-USD';
+        const tf = (this.dom.selectTf ? this.dom.selectTf.value : null) || '1h';
+        const bot = ql.buildMt5BotPayload(strat, this.lastBacktestResult, this.executionProps, sym, tf);
+
+        if (window.MT5Emulator && window.MT5Emulator.botsCatalog) {
+            window.MT5Emulator.botsCatalog[bot.id] = bot;
+            if (typeof window.MT5Emulator.guardarBotsCustom === 'function') window.MT5Emulator.guardarBotsCustom();
+            if (typeof window.MT5Emulator.poblarSelectores === 'function') window.MT5Emulator.poblarSelectores();
+            if (typeof window.MT5Emulator.seleccionarBot === 'function') window.MT5Emulator.seleccionarBot(bot.id);
+            if (typeof window.MT5Emulator.renderizarFlotaBots === 'function') window.MT5Emulator.renderizarFlotaBots();
+            if (typeof window.MT5Emulator.actualizarBadgeFlota === 'function') window.MT5Emulator.actualizarBadgeFlota();
+            if (typeof window.MT5Emulator.logJournal === 'function') {
+                window.MT5Emulator.logJournal(`[BacktestPromo] Bot '${bot.name}' promovido desde Strategy Tester (${bot.symbol} · ${bot.timeframe}).`);
+            }
+        }
+
+        if (typeof window.cambiarModoApp === 'function') {
+            window.cambiarModoApp('mt5');
+        }
+        return bot;
+    }
 }
 
 // Instanciar globalmente y asociar con el ciclo de vida del DOM
-document.addEventListener('DOMContentLoaded', () => {
-    window.StrategyTester = new StrategyTester();
-    window.strategyTester = window.StrategyTester;
-});
+function inicializarStrategyTesterGlobal() {
+    if (!window.StrategyTester) {
+        window.StrategyTester = new StrategyTester();
+        window.strategyTester = window.StrategyTester;
+    }
+}
+if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', inicializarStrategyTesterGlobal);
+} else {
+    inicializarStrategyTesterGlobal();
+}

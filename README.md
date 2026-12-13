@@ -1,27 +1,25 @@
 # 📱 QuantVisor Pro Mobile - Cloud 24/7
 
-Plataforma de gráficos financieros cuantitativos estilo TradingView Mobile con ingestión de datos en vivo desde Yahoo Finance, soporte PWA, 20 activos dinámicos en seguimiento, herramientas de dibujo vectorial y catálogo de indicadores.
+Plataforma cuantitativa estilo TradingView Mobile con ingestión en vivo desde Yahoo Finance, Backtesting, MT5 Paper Runner 24/7 y soporte **PWA instalable en Android/iPhone**.
 
-## 🚀 Despliegue en 1 Clic en la Nube (Gratis 24/7)
+## 🚀 Despliegue en Render (Gratis 24/7 con URL HTTPS Fija)
 
-### Opción 1: Render (Recomendada)
-1. Ve a [https://render.com](https://render.com) e inicia sesión con tu cuenta de GitHub.
-2. Haz clic en **New +** > **Web Service**.
-3. Selecciona tu repositorio `quantvisor-mobile`.
-4. En **Build Command** déjalo vacío o `npm install`.
-5. En **Start Command** pon: `node server.js`.
-6. Selecciona el plan **Free** y pulsa **Create Web Service**.
-7. ¡Listo! Render te dará un enlace permanente con HTTPS como: `https://quantvisor-mobile.onrender.com`.
-
-### Opción 2: Vercel
-1. Ve a [https://vercel.com](https://vercel.com) e inicia sesión con GitHub.
-2. Pulsa **Add New...** > **Project**.
-3. Importa `quantvisor-mobile` y haz clic en **Deploy**.
-4. ¡Listo! Tendrás tu enlace permanente en `https://quantvisor-mobile.vercel.app`.
+1. Ve a [https://render.com](https://render.com) e inicia sesión con GitHub.
+2. Haz clic en **New +** > **Web Service** y selecciona tu repositorio (`quantvisor-cloud-247` o `quantvisor-mobile`).
+3. Configuración del servicio:
+   - **Build Command:** `npm install`
+   - **Start Command:** `node server.js`
+   - **Health Check Path:** `/health`
+4. Variables de entorno (**Environment Variables**):
+   - **`QV_PASSWORD`** *(obligatoria)*: clave para proteger tu acceso desde internet.
+   - `QV_USER` *(opcional)*: usuario (por defecto `admin`).
+   - `UPSTASH_REDIS_REST_URL` y `UPSTASH_REDIS_REST_TOKEN` *(opcional)*: persistencia 24/7 del Paper Runner en plan Free.
+5. Pulsa **Create Web Service**. Render generará una URL HTTPS permanente (por ejemplo `https://quantvisor-mobile.onrender.com`) que funcionará **incluso con tu PC apagada**.
 
 ---
 
-## 📲 Instalación en tu Celular
-1. Abre tu enlace de Render o Vercel en **Chrome** (Android) o **Safari** (iPhone).
-2. Toca **Instalar aplicación** o **Agregar a inicio**.
-3. ¡La aplicación funcionará 24/7 desde cualquier lugar con conexión a internet!
+## 📲 Instalación en 1 Toque en Celular Android
+
+1. Abre tu URL HTTPS fija de Render en **Chrome Android** e inicia sesión con `QV_USER` / `QV_PASSWORD`.
+2. Toca **📲 Instalar App** en el banner inferior (o **⋮ → Instalar aplicación**).
+3. Quedará instalada con icono en pantalla de inicio y atajos directos a Gráfico, Backtest y MT5 Runner.

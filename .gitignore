@@ -1,0 +1,4 @@
+node_modules/
+quantvisor_cache/
+.env
+.qv_mobile_env.bat

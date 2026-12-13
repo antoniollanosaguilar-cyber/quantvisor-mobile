@@ -8,6 +8,7 @@ import os from 'os';
 import { fileURLToPath } from 'url';
 import { ServerMT5Daemon } from './server_mt5_engine.js';
 import { guardRequest, isAuthConfigured } from './auth_guard.js';
+import QRCode from 'qrcode';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -293,7 +294,7 @@ const MIME_TYPES = {
 const server = http.createServer(async (req, res) => {
     res.setHeader('Access-Control-Allow-Origin', '*');
     res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
-    res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
+    res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
 
     if (req.method === 'OPTIONS') {
         res.writeHead(204);
@@ -367,11 +368,34 @@ const server = http.createServer(async (req, res) => {
             try {
                 const data = JSON.parse(body || '{}');
                 if (mt5Daemon) {
-                    if (data.bot) mt5Daemon.setBot(data.bot);
+                    if (data.bot && typeof data.bot === 'object') {
+                        const rawBot = data.bot;
+                        const safeBot = {
+                            id: String(rawBot.id || `custom_${Date.now()}`).replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 64),
+                            name: String(rawBot.name || 'Custom Bot').slice(0, 120),
+                            enabled: rawBot.enabled !== false,
+                            multiAsset: Boolean(rawBot.multiAsset),
+                            symbols: Array.isArray(rawBot.symbols) ? rawBot.symbols.map(s => String(s).trim().toUpperCase()).filter(Boolean).slice(0, 20) : ['BTC-USD'],
+                            timeframe: String(rawBot.timeframe || '1h').toLowerCase().slice(0, 8),
+                            strategyType: String(rawBot.strategyType || 'donchian_breakout').slice(0, 40),
+                            magic: Math.max(1, Math.min(99999999, parseInt(rawBot.magic, 10) || 8801)),
+                            allocatedCapital: Math.max(100, Math.min(10000000, parseFloat(rawBot.allocatedCapital) || 25000)),
+                            riskMode: rawBot.riskMode === 'LOTS' ? 'LOTS' : 'PCT',
+                            riskValue: Math.max(0.01, Math.min(20.0, parseFloat(rawBot.riskValue) || 1.0)),
+                            params: (rawBot.params && typeof rawBot.params === 'object') ? rawBot.params : {}
+                        };
+                        mt5Daemon.setBot(safeBot);
+                    }
                     if (Array.isArray(data.symbols)) mt5Daemon.setSymbols(data.symbols);
-                    if (data.riskMode) mt5Daemon.challengeConfig.riskMode = data.riskMode;
-                    if (data.riskValue !== undefined) mt5Daemon.challengeConfig.riskValue = parseFloat(data.riskValue);
-                    if (data.tier) mt5Daemon.challengeConfig.tier = parseFloat(data.tier);
+                    if (data.riskMode === 'LOTS' || data.riskMode === 'PCT') mt5Daemon.challengeConfig.riskMode = data.riskMode;
+                    if (data.riskValue !== undefined) {
+                        const rv = parseFloat(data.riskValue);
+                        if (Number.isFinite(rv) && rv > 0 && rv <= 20) mt5Daemon.challengeConfig.riskValue = rv;
+                    }
+                    if (data.tier) {
+                        const t = parseFloat(data.tier);
+                        if (Number.isFinite(t) && t >= 1000 && t <= 10000000) mt5Daemon.challengeConfig.tier = t;
+                    }
                     mt5Daemon.guardarEstadoPersistente();
                 }
                 res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
@@ -467,6 +491,90 @@ const server = http.createServer(async (req, res) => {
                 res.end(JSON.stringify({ error: err.message }));
             }
         });
+        return;
+    }
+
+    // API: /api/mt5/delete_bot
+    if (pathname === '/api/mt5/delete_bot' && req.method === 'POST') {
+        let body = '';
+        req.on('data', chunk => { body += chunk; });
+        req.on('end', () => {
+            try {
+                const data = JSON.parse(body || '{}');
+                if (!mt5Daemon || typeof mt5Daemon.deleteBot !== 'function') {
+                    throw new Error('Daemon no soporta eliminación de bots');
+                }
+                const ok = mt5Daemon.deleteBot(data.botId, data.closePositions !== false);
+                res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
+                res.end(JSON.stringify({ success: Boolean(ok), state: mt5Daemon.getState() }));
+            } catch (err) {
+                res.writeHead(400, { 'Content-Type': 'application/json' });
+                res.end(JSON.stringify({ error: err.message }));
+            }
+        });
+        return;
+    }
+
+    // API: /api/mobile_access_info (URL HTTPS fija en Render para abrir/compartir QR)
+    if (pathname === '/api/mobile_access_info') {
+        const renderEnv = String(process.env.RENDER_EXTERNAL_URL || '').trim().replace(/\/+$/, '');
+        const rawHost = String(req.headers['x-forwarded-host'] || req.headers.host || '').split(',')[0].trim();
+        const forwardedProto = String(req.headers['x-forwarded-proto'] || '').split(',')[0].trim().toLowerCase();
+        const isLoopback = /^(127\.0\.0\.1|localhost)(:\d+)?$/i.test(rawHost);
+        const inferredScheme = (forwardedProto === 'http' || forwardedProto === 'https')
+            ? forwardedProto
+            : (isLoopback ? 'http' : 'https');
+        const publicUrl = renderEnv || (rawHost ? `${inferredScheme}://${rawHost}` : null);
+        res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
+        res.end(JSON.stringify({
+            port: Number(PORT),
+            httpsPort: null,
+            lanUrls: [],
+            tunnelUrl: publicUrl,
+            primaryUrl: publicUrl,
+            qrEndpoint: '/api/qr.svg',
+            installReady: Boolean(publicUrl && publicUrl.startsWith('https://')),
+            authEnabled: isAuthConfigured(),
+            cloudMode: true
+        }));
+        return;
+    }
+
+    // API: /api/qr.svg (Generación local ISO/IEC 18004 de código QR sin servicios externos)
+    if (pathname === '/api/qr.svg') {
+        const rawUrl = String(parsedUrl.searchParams.get('url') || '').trim();
+        if (!rawUrl || rawUrl.length > 512) {
+            res.writeHead(400, { 'Content-Type': 'application/json; charset=utf-8' });
+            res.end(JSON.stringify({ error: 'Parámetro url inválido o vacío (1..512 caracteres)' }));
+            return;
+        }
+        let targetUrl = null;
+        try {
+            targetUrl = new URL(rawUrl);
+        } catch (e) {
+            targetUrl = null;
+        }
+        if (!targetUrl || (targetUrl.protocol !== 'http:' && targetUrl.protocol !== 'https:')) {
+            res.writeHead(400, { 'Content-Type': 'application/json; charset=utf-8' });
+            res.end(JSON.stringify({ error: 'El esquema de URL debe ser http: o https:' }));
+            return;
+        }
+        try {
+            const svg = await QRCode.toString(targetUrl.toString(), {
+                type: 'svg',
+                margin: 2,
+                width: 220,
+                color: { dark: '#131722', light: '#ffffff' }
+            });
+            res.writeHead(200, {
+                'Content-Type': 'image/svg+xml; charset=utf-8',
+                'Cache-Control': 'no-store'
+            });
+            res.end(svg);
+        } catch (err) {
+            res.writeHead(500, { 'Content-Type': 'application/json; charset=utf-8' });
+            res.end(JSON.stringify({ error: err.message }));
+        }
         return;
     }
 
@@ -621,8 +729,17 @@ const server = http.createServer(async (req, res) => {
                 return;
             }
 
-            const content = fs.readFileSync(targetPath, 'utf8');
-            const limit = Math.min(Math.max(parseInt(query.limit, 10) || 50000, 1), 500000);
+            const stat = fs.statSync(targetPath);
+            const maxBytes = Math.min(stat.size, 16 * 1024 * 1024);
+            const buf = Buffer.alloc(maxBytes);
+            const fd = fs.openSync(targetPath, 'r');
+            try {
+                fs.readSync(fd, buf, 0, maxBytes, 0);
+            } finally {
+                fs.closeSync(fd);
+            }
+            const content = buf.toString('utf8');
+            const limit = Math.min(Math.max(parseInt(query.limit, 10) || 50000, 1), 200000);
             const lines = content.split(/\r?\n/);
             const truncated = lines.slice(0, limit).join('\n');
 
@@ -744,9 +861,19 @@ const server = http.createServer(async (req, res) => {
     }
 
     const ext = path.extname(filePath).toLowerCase();
-    const contentType = MIME_TYPES[ext] || 'application/octet-stream';
-    const isHtmlOrSw = filePath.endsWith('index.html') || filePath.endsWith('sw.js');
+    const isManifest = path.basename(filePath).toLowerCase() === 'manifest.json';
+    const isSw = path.basename(filePath).toLowerCase() === 'sw.js';
+    const contentType = isManifest
+        ? 'application/manifest+json; charset=utf-8'
+        : (MIME_TYPES[ext] || 'application/octet-stream');
+    const isHtmlOrSw = filePath.endsWith('index.html') || isSw;
     const headers = { 'Content-Type': contentType };
+    if (isManifest) {
+        headers['Cache-Control'] = 'no-cache';
+    }
+    if (isSw) {
+        headers['Service-Worker-Allowed'] = '/';
+    }
     if (isHtmlOrSw) {
         headers['Cache-Control'] = 'no-cache, no-store, must-revalidate';
         headers['Pragma'] = 'no-cache';

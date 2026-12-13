@@ -540,7 +540,8 @@ function calcularVWAP(candles, stdDevMults = [1.0, 2.0]) {
     for (let i = 0; i < candles.length; i++) {
         const c = candles[i];
         const tp = (c.high + c.low + c.close) / 3;
-        const vol = (c.volume && c.volume > 0) ? c.volume : 1;
+        if (!Number.isFinite(tp)) continue;
+        const vol = (Number.isFinite(c.volume) && c.volume > 0) ? c.volume : 1;
 
         cumPV += tp * vol;
         cumVol += vol;
@@ -579,7 +580,8 @@ function calcularAnchoredVWAP(candles, anchorTime, stdDevMults = [1.0, 2.0]) {
         if (!started) continue;
 
         const tp = (c.high + c.low + c.close) / 3;
-        const vol = (c.volume && c.volume > 0) ? c.volume : 1;
+        if (!Number.isFinite(tp)) continue;
+        const vol = (Number.isFinite(c.volume) && c.volume > 0) ? c.volume : 1;
 
         cumPV += tp * vol;
         cumVol += vol;

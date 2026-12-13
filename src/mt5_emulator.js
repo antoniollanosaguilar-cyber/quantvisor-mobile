@@ -4,13 +4,130 @@
  * Compatible con Lightweight Charts v4, Yahoo Finance & Bitget Data Feeds
  */
 
+// =========================================================================
+// DEFINICIÓN INSTITUCIONAL: QUANT ENGINE PRO PORTFOLIOS (17/10/2026)
+// =========================================================================
+const QUANT_PORTFOLIO_V22_CENTROIDS = [
+    // Pattern #1: EURUSD MultiChannel BUY (offset 0)
+    -0.039669, -0.068399, -0.020032, -0.068753, 0.036939, 0.002130, 0.009721, 0.019322, 0.007465, 0.047692, 
+    0.226570, 0.231722, 0.207459, 0.205554, 0.215485, 0.222908, 0.222886, 0.188941, 0.200979, 0.208084, 
+    0.223063, 0.205061, 0.178057, 0.204222, 0.207702, 0.201739, 0.196347, 0.187087, 0.198814, 0.192874, 
+    -0.313182, -0.456937, -0.663775, -0.660840, -0.706325, -0.675805, -0.657673, -0.725226, -0.661286, -0.598897, 
+    2.903000, -0.068903,
+
+    // Pattern #2: EURUSD MultiChannel BUY (offset 42)
+    -0.039669, -0.068399, -0.020032, -0.068753, 0.036939, 0.002130, 0.009721, 0.019322, 0.007465, 0.047692, 
+    0.226570, 0.231722, 0.207459, 0.205554, 0.215485, 0.222908, 0.222886, 0.188941, 0.200979, 0.208084, 
+    0.223063, 0.205061, 0.178057, 0.204222, 0.207702, 0.201739, 0.196347, 0.187087, 0.198814, 0.192874, 
+    -0.313182, -0.456937, -0.663775, -0.660840, -0.706325, -0.675805, -0.657673, -0.725226, -0.661286, -0.598897, 
+    2.903000, -0.068903,
+
+    // Pattern #3: XAUUSD Regime SELL (offset 84)
+    0.043666, 0.076782, 0.122585, 0.170043, 0.563951, 0.280932, -0.134208, 0.395974, 0.082856, 0.256238, 
+    0.226833, 0.234255, 0.200290, 0.151096, 0.211542, 0.326652, 0.328147, 0.306281, 0.297911, 0.301204, 
+    0.170033, 0.197085, 0.201958, 0.201720, 0.199905, 0.293051, 0.320398, 0.260530, 0.293956, 0.317755, 
+    -0.937938, -0.886358, -0.854826, -0.731741, 0.172086, 1.244040, 1.012704, 0.683825, 0.559899, 1.001910, 
+    0.043668, 0.000274,
+
+    // Pattern #4: XAUUSD Regime BUY (offset 126)
+    -0.054092, 0.077148, 0.054771, 0.001063, 0.101509, 0.081565, 0.012815, 0.166060, 0.176456, 0.100875, 
+    0.207766, 0.211232, 0.174765, 0.199693, 0.170029, 0.169178, 0.150174, 0.230205, 0.216928, 0.230472, 
+    0.171447, 0.172173, 0.170869, 0.188811, 0.185567, 0.200271, 0.205189, 0.165134, 0.206145, 0.238304, 
+    -1.172953, -1.356691, -1.433244, -1.299548, -1.273120, -1.056001, -1.018452, -0.703622, -0.358895, -0.089524, 
+    -0.854949, 0.993361
+];
+
+const QUANT_PORTFOLIO_V22_SCALERS = {
+    'EURUSD': {
+        atr_mean: 0.00074286,
+        atr_std: 0.00034908,
+        vsa_mean: 7.2993029342e-13,
+        vsa_std: 1.7285123050e-12
+    },
+    'XAUUSD': {
+        atr_mean: 8.12734225,
+        atr_std: 2.06717516,
+        vsa_mean: 7.7689706309e-04,
+        vsa_std: 3.1069393766e-04
+    }
+};
+
+const QUANT_PORTFOLIO_V22_PATTERNS = [
+    {
+        id: 1,
+        symbol: 'EURUSD',
+        magic: 920000,
+        direction: 1, // BUY
+        pattern_type: 1, // MultiChannel
+        window_size: 10,
+        centroid_len: 42,
+        centroid_offset: 0,
+        tolerance: 4.2154,
+        tp_multiplier: 2.0,
+        sl_multiplier: 1.5,
+        max_bars: 12,
+        weight: 0.25
+    },
+    {
+        id: 1,
+        symbol: 'EURUSD',
+        magic: 920001,
+        direction: 1, // BUY
+        pattern_type: 1, // MultiChannel
+        window_size: 10,
+        centroid_len: 42,
+        centroid_offset: 42,
+        tolerance: 4.2154,
+        tp_multiplier: 1.5,
+        sl_multiplier: 1.5,
+        max_bars: 12,
+        weight: 0.25
+    },
+    {
+        id: 1,
+        symbol: 'XAUUSD',
+        magic: 920002,
+        direction: -1, // SELL
+        pattern_type: 3, // Regime
+        window_size: 10,
+        centroid_len: 42,
+        centroid_offset: 84,
+        tolerance: 4.4025,
+        tp_multiplier: 2.0,
+        sl_multiplier: 1.0,
+        max_bars: 12,
+        weight: 0.25,
+        regime_code: 1, // Trend
+        regime_threshold: 0.35,
+        er_period: 20
+    },
+    {
+        id: 12,
+        symbol: 'XAUUSD',
+        magic: 920003,
+        direction: 1, // BUY
+        pattern_type: 3, // Regime
+        window_size: 10,
+        centroid_len: 42,
+        centroid_offset: 126,
+        tolerance: 3.5648,
+        tp_multiplier: 2.0,
+        sl_multiplier: 1.0,
+        max_bars: 12,
+        weight: 0.25,
+        regime_code: 1, // Trend
+        regime_threshold: 0.35,
+        er_period: 20
+    }
+];
+
 class MT5VirtualEmulator {
     constructor() {
         this.isRunning = false;
-        this.selectedBotId = 'gold_rush';
-        this.symbol = 'XAUUSD';
-        this.timeframe = '1h';
-        this.magicNumber = 884201;
+        this.selectedBotId = 'port_v22_2assets';
+        this.symbol = 'EURUSD';
+        this.timeframe = '15m';
+        this.magicNumber = 920000;
 
         // Prop Firm Challenge Settings (FTMO / Funding Pips Standard)
         this.challengeConfig = {
@@ -20,7 +137,7 @@ class MT5VirtualEmulator {
             profitTargetPct: 8.0,      // 8% target (Fase 1)
             leverage: 100,             // 1:100 leverage
             riskMode: 'PCT',           // 'PCT' (Porcentaje %) o 'LOTS' (Lotes Fijos)
-            riskValue: 1.0             // 1.0% o 0.10 lotes según el modo
+            riskValue: 1.50            // 1.50% de riesgo combinado según especificación institucional
         };
 
         // Account State
@@ -51,6 +168,10 @@ class MT5VirtualEmulator {
         this.nextTicket = 104201;
         this.journalLogs = [];
 
+        // Control institucional de frecuencia y sobre-operativa (Anti-churning & Cooldown)
+        this.lastTradeBarTimes = {};   // Map `${magic}_${symbol}` -> barTime
+        this.tradeCooldowns = {};       // Map `${magic}_${symbol}` -> timestamp (ms)
+
         // Dedicated Chart & Series
         this.chart = null;
         this.candleSeries = null;
@@ -58,18 +179,99 @@ class MT5VirtualEmulator {
         this.currentCandles = [];
         this.activeTab = 'mt5-tab-positions';
 
-        // 24/7 Daemon Sync & Multi-Asset Portfolio State
+        // Modal Live Chart State (Doble Clic en estrategia o bot)
+        this.modalLiveBotId = null;
+        this.modalLiveSymbol = null;
+        this.modalChart = null;
+        this.modalCandleSeries = null;
+        this.modalPriceLines = [];
+
+        // 24/7 Daemon Sync, Dual Paper Mode & Multi-Asset Portfolio State
         this.modo247 = false;
+        this.runnerMode = 'sandbox'; // 'sandbox' | 'mt5_demo'
+        try {
+            if (typeof localStorage !== 'undefined') {
+                const savedMode = localStorage.getItem('quantvisor_mt5_runner_mode');
+                if (savedMode === 'mt5_demo' || savedMode === 'sandbox') {
+                    this.runnerMode = savedMode;
+                }
+            }
+        } catch (e) {}
+        this.realAccountBlocked = false;
+        this.mt5DemoFleet = [];
+        this.mt5DemoInfo = null;
+        this.mt5DemoPollTimer = null;
+        this._mt5DemoSyncInFlight = false;
+        this._syntheticWarnedSyms = {};
         this.serverPollTimer = null;
         this.wakeLock = null;
         this.worker = null;
-        this.multiAsset = false;
-        this.basketSymbols = ['BTC-USD', 'ETH-USD', 'SOL-USD', 'XAUUSD', 'EURUSD'];
+        this.multiAsset = true;
+        this.basketSymbols = ['EURUSD', 'XAUUSD'];
         this.assetMatrix = {};
         this.multiAssetCandles = {};
 
-        // Preloaded MT5 Expert Advisors (Bots de la Flota Concurrente)
+        // Preloaded MT5 Expert Advisors (Bots de la Flota Concurrente - Solo Multi-Activos)
         this.botsCatalog = {
+            port_v22_2assets: {
+                id: 'port_v22_2assets',
+                name: 'QuantEngine Pro V22 — 2-Assets Portfolio (EURUSD + XAUUSD M15)',
+                enabled: true,
+                multiAsset: true,
+                symbols: ['EURUSD', 'XAUUSD'],
+                timeframe: '15m',
+                strategyType: 'quant_portfolio_v22',
+                magic: 920000,
+                allocatedCapital: 25000,
+                riskMode: 'PCT',
+                riskValue: 1.50,
+                description: 'Portafolio cuantitativo institucional auditado (17/10): 4 patrones matemáticos (MultiChannel BUY en EURUSD y Regime Trend BUY/SELL en XAUUSD). Sharpe 4.54, Sortino 10.39, Retorno +10.36%, Max DD 1.32%.',
+                params: {
+                    atrPeriod: 14,
+                    timeExitBars: 12,
+                    maxConcurrent: 4,
+                    patternsCount: 4
+                }
+            },
+            port_v22_2s: {
+                id: 'port_v22_2s',
+                name: 'QuantEngine Pro V22 — Multi-Strategy Alpha (XAUUSD + BTC-USD H1)',
+                enabled: true,
+                multiAsset: true,
+                symbols: ['XAUUSD', 'BTC-USD'],
+                timeframe: '1h',
+                strategyType: 'quant_portfolio_h1',
+                magic: 930000,
+                allocatedCapital: 25000,
+                riskMode: 'PCT',
+                riskValue: 2.0,
+                description: 'Portafolio Multi-Estrategia H1 auditado (XAUUSD Donchian Breakout + BTC-USD Squeeze Expansion). Retorno +73.06%, Sharpe 5.66, Sortino 12.54, Diversificación 1.47x.',
+                params: {
+                    atrPeriod: 14,
+                    timeExitBars: 24,
+                    maxConcurrent: 2
+                }
+            },
+            port_v21_btc_quad: {
+                id: 'port_v21_btc_quad',
+                name: 'QuantEngine Pro V21 — Quad Portfolio (XAUUSD + USTEC + BTCUSD + EURUSD)',
+                enabled: false,
+                multiAsset: true,
+                symbols: ['XAUUSD', 'NASDAQ', 'BTC-USD', 'EURUSD'],
+                timeframe: '1h',
+                strategyType: 'donchian_breakout',
+                magic: 940000,
+                allocatedCapital: 25000,
+                riskMode: 'LOTS',
+                riskValue: 0.05,
+                description: 'Portafolio multi-activo de 4 activos no correlacionados para diversificación de riesgo macro.',
+                params: {
+                    donchianPeriod: 24,
+                    atrPeriod: 14,
+                    slAtrMult: 1.5,
+                    tpAtrMult: 2.5
+                }
+            },
             multiasset_champion: {
                 id: 'multiasset_champion',
                 name: 'Mega Alpha Multi-Activo Champion (Crypto + Oro + Forex 24/7)',
@@ -79,6 +281,7 @@ class MT5VirtualEmulator {
                 timeframe: '1h',
                 strategyType: 'donchian_breakout',
                 magic: 8801,
+                allocatedCapital: 25000,
                 riskMode: 'LOTS',
                 riskValue: 0.10,
                 description: 'Estrategia cuantitativa institucional que monitorea y opera simultáneamente sobre 5 activos clave 24/7.',
@@ -89,119 +292,6 @@ class MT5VirtualEmulator {
                     tpAtrMult: 3.0,
                     useTrailing: true,
                     trailingAtrMult: 1.2
-                }
-            },
-            gold_rush: {
-                id: 'gold_rush',
-                name: 'Hobbiecode Gold Rush Breakout (XAUUSD)',
-                enabled: true,
-                symbol: 'XAUUSD',
-                symbols: ['XAUUSD'],
-                timeframe: '1h',
-                strategyType: 'donchian_breakout',
-                magic: 7701,
-                riskMode: 'LOTS',
-                riskValue: 0.10,
-                description: 'Estrategia auditada de cuentas fondeadas ($48k+ en retiros). Rotura Donchian(51) + Gann(5), orden Buy Stop de 10 barras y salida temporal en 5 velas.',
-                params: {
-                    donchianPeriod: 51,
-                    gannPeriod: 5,
-                    atrPeriod: 14,
-                    slAtrMult: 1.5,
-                    tpAtrMult: 3.0,
-                    timeExitBars: 5,
-                    useTrailing: true,
-                    trailingAtrMult: 1.2
-                }
-            },
-            btc_vcp: {
-                id: 'btc_vcp',
-                name: 'Bitcoin VCP Squeeze & Expansion (BTC-USD)',
-                enabled: true,
-                symbol: 'BTC-USD',
-                symbols: ['BTC-USD'],
-                timeframe: '1h',
-                strategyType: 'vcp_squeeze',
-                magic: 7702,
-                riskMode: 'LOTS',
-                riskValue: 0.10,
-                description: 'Compresión extrema de volatilidad BBW (< 0.045) sobre EMA 200 y ruptura asimétrica de Donchian(24) con 1:3 R:R.',
-                params: {
-                    emaPeriod: 200,
-                    bbPeriod: 20,
-                    bbMult: 2.0,
-                    donchianPeriod: 24,
-                    atrPeriod: 14,
-                    slAtrMult: 1.25,
-                    tpAtrMult: 3.2,
-                    useTrailing: true,
-                    trailingAtrMult: 1.5
-                }
-            },
-            sqz_momentum: {
-                id: 'sqz_momentum',
-                name: 'Squeeze Momentum Breakout (SOL-USD)',
-                enabled: true,
-                symbol: 'SOL-USD',
-                symbols: ['SOL-USD'],
-                timeframe: '1h',
-                strategyType: 'sqz_momentum',
-                magic: 7703,
-                riskMode: 'LOTS',
-                riskValue: 0.10,
-                description: 'Detección de compresión Bollinger dentro de Keltner con posterior liberación direccional de momentum en Solana.',
-                params: {
-                    bbLength: 20,
-                    bbMult: 2.0,
-                    kcLength: 20,
-                    kcMult: 1.5,
-                    slPct: 2.0,
-                    tpPct: 4.5,
-                    useTrailing: true,
-                    trailingPct: 1.5
-                }
-            },
-            eurusd_vcp: {
-                id: 'eurusd_vcp',
-                name: 'EURUSD VCP Institutional Breakout (EURUSD)',
-                enabled: true,
-                symbol: 'EURUSD',
-                symbols: ['EURUSD'],
-                timeframe: '1h',
-                strategyType: 'donchian_breakout',
-                magic: 7704,
-                riskMode: 'LOTS',
-                riskValue: 0.10,
-                description: 'Estrategia de microestructura en divisas: contracción Donchian(10)/ATR con ruptura en sesión de Londres/Nueva York.',
-                params: {
-                    donchianPeriod: 10,
-                    atrPeriod: 14,
-                    slAtrMult: 1.0,
-                    tpAtrMult: 3.0,
-                    useTrailing: true,
-                    trailingAtrMult: 1.0
-                }
-            },
-            cruce_ema: {
-                id: 'cruce_ema',
-                name: 'Cruce Tendencial EMA (20/50) + ATR Trailing',
-                enabled: false,
-                symbol: 'NASDAQ',
-                symbols: ['NASDAQ'],
-                timeframe: '1h',
-                strategyType: 'ema_cross',
-                magic: 7705,
-                riskMode: 'LOTS',
-                riskValue: 0.10,
-                description: 'Cruce de medias exponenciales con filtro macro y trailing stop de volatilidad continua.',
-                params: {
-                    fastPeriod: 20,
-                    slowPeriod: 50,
-                    atrPeriod: 14,
-                    slAtrMult: 2.0,
-                    tpAtrMult: 4.0,
-                    useTrailing: true,
-                    trailingAtrMult: 1.5
                 }
             }
         };
@@ -221,6 +311,34 @@ class MT5VirtualEmulator {
         };
 
         this.initDOM();
+    }
+
+    puedeOperar(magic, symbol, curBarTime) {
+        if (!this.tradeCooldowns) this.tradeCooldowns = {};
+        if (!this.lastTradeBarTimes) this.lastTradeBarTimes = {};
+
+        const tradeKey = `${magic}_${symbol}`;
+        const now = Date.now();
+
+        // 1. Cooldown de seguridad tras cierre de posición previa (evita re-entrada en el mismo segundo)
+        if (this.tradeCooldowns[tradeKey] && now < this.tradeCooldowns[tradeKey]) {
+            return false;
+        }
+
+        // 2. Filtro estricto institucional de 1 operación por vela (Bar-Close / Bar-Time Filter)
+        if (curBarTime && this.lastTradeBarTimes[tradeKey] === curBarTime) {
+            return false;
+        }
+
+        return true;
+    }
+
+    registrarOperacion(magic, symbol, curBarTime) {
+        if (!this.lastTradeBarTimes) this.lastTradeBarTimes = {};
+        const tradeKey = `${magic}_${symbol}`;
+        if (curBarTime) {
+            this.lastTradeBarTimes[tradeKey] = curBarTime;
+        }
     }
 
     initDOM() {
@@ -313,16 +431,58 @@ class MT5VirtualEmulator {
             fleetTotalPnL: document.getElementById('mt5-fleet-total-pnl'),
             btnFleetStartAll: document.getElementById('btn-mt5-fleet-start-all'),
             btnFleetPauseAll: document.getElementById('btn-mt5-fleet-pause-all'),
-            btnFleetAddBot: document.getElementById('btn-mt5-fleet-add-bot')
+            btnFleetAddBot: document.getElementById('btn-mt5-fleet-add-bot'),
+            btnToolbarAddBot: document.getElementById('btn-mt5-toolbar-add-bot'),
+
+            // Modal Gráfico en Vivo (Doble Clic)
+            modalBotLiveChart: document.getElementById('mt5-bot-live-chart-modal'),
+            modalBotLiveChartTitle: document.getElementById('mt5-modal-bot-title'),
+            modalBotLiveChartStatus: document.getElementById('mt5-modal-bot-status'),
+            modalBotLiveChartMagic: document.getElementById('mt5-modal-bot-magic'),
+            modalBotLiveChartCapital: document.getElementById('mt5-modal-bot-capital'),
+            modalBotLiveChartPnL: document.getElementById('mt5-modal-bot-pnl'),
+            modalSymbolSelect: document.getElementById('mt5-modal-symbol-select'),
+            modalChartContainer: document.getElementById('mt5-modal-chart-container'),
+            modalChartLegend: document.getElementById('mt5-modal-chart-legend'),
+            modalTradesBody: document.getElementById('mt5-modal-bot-trades-body'),
+            modalOrdersCount: document.getElementById('mt5-modal-bot-orders-count'),
+            modalHistoryCount: document.getElementById('mt5-modal-bot-history-count'),
+            btnCloseModalBotChart: document.getElementById('btn-close-mt5-bot-chart-modal'),
+            btnModalChartFit: document.getElementById('btn-mt5-modal-fit'),
+
+            // Modo Paper Dual + Visor Smartphone
+            runnerModeSelect: document.getElementById('mt5-runner-mode-select'),
+            paperGuardBadge: document.getElementById('mt5-paper-guard-badge'),
+            btnMobileViewer: document.getElementById('btn-mt5-mobile-viewer'),
+            modalMobileViewer: document.getElementById('modal-mt5-mobile-viewer'),
+            btnCloseMobileModal: document.getElementById('btn-close-mt5-mobile-modal'),
+            btnCloseMobileFooter: document.getElementById('btn-close-mt5-mobile-footer'),
+            inputMobileServerUrl: document.getElementById('input-mt5-mobile-server-url'),
+            btnSaveMobileUrl: document.getElementById('btn-save-mt5-mobile-url'),
+            btnRefreshMobileInfo: document.getElementById('btn-refresh-mobile-info'),
+            mobileAccessStatus: document.getElementById('mt5-mobile-access-status'),
+            mobileUrlsList: document.getElementById('mt5-mobile-urls-list'),
+            btnCopyMobileUrl: document.getElementById('btn-copy-mobile-url'),
+            mobileQrBox: document.getElementById('mt5-mobile-qr-box'),
+            mobileQrCanvas: document.getElementById('mt5-mobile-qr-canvas')
         };
 
+        if (this.dom.runnerModeSelect) {
+            this.dom.runnerModeSelect.value = this.runnerMode;
+        }
         this.cargarBotsCustom();
         this.cargarEstadoPersistente();
         this.initEventos();
         this.initWebWorker();
         this.poblarSelectores();
+        this.actualizarBadgeModoPaper();
         this.actualizarUI();
         this.renderizarFormularioParametros();
+        this.cargarVelasYActualizar();
+        this.precargarVelasMultiActivo(this.basketSymbols || ['EURUSD', 'XAUUSD', 'BTC-USD', 'ETH-USD', 'SOL-USD'], this.timeframe || '15m');
+        if (this.runnerMode === 'mt5_demo') {
+            this.iniciarPollingMt5Demo();
+        }
         this.logJournal(`[OnInit] Emulador Virtual MT5 v2.0 inicializado. Listo para Forward-Testing & Prop Firm Sandbox.`);
     }
 
@@ -334,7 +494,10 @@ class MT5VirtualEmulator {
                     const custom = JSON.parse(raw);
                     if (custom && typeof custom === 'object') {
                         Object.values(custom).forEach(bot => {
-                            if (bot && bot.id) {
+                            // Excluir IDs de estrategias mono-activo internas del Backtester
+                            const monoIds = ['gold_rush', 'btc_vcp', 'sqz_momentum', 'eurusd_vcp', 'cruce_ema'];
+                            if (bot && bot.id && !monoIds.includes(bot.id)) {
+                                if (!bot.allocatedCapital) bot.allocatedCapital = 25000;
                                 this.botsCatalog[bot.id] = bot;
                             }
                         });
@@ -350,9 +513,16 @@ class MT5VirtualEmulator {
         try {
             if (typeof localStorage !== 'undefined') {
                 const customBots = {};
-                const defaultIds = ['gold_rush', 'btc_vcp', 'sqz_momentum', 'eurusd_vcp', 'cruce_ema'];
+                const defaultIds = [
+                    'port_v22_2assets',
+                    'port_v22_2s',
+                    'port_v21_btc_quad',
+                    'multiasset_champion'
+                ];
                 Object.keys(this.botsCatalog).forEach(k => {
-                    if (!defaultIds.includes(k)) {
+                    const bot = this.botsCatalog[k];
+                    const isMulti = bot.multiAsset || (Array.isArray(bot.symbols) && bot.symbols.length > 1);
+                    if (!defaultIds.includes(k) && isMulti) {
                         customBots[k] = this.botsCatalog[k];
                     }
                 });
@@ -760,18 +930,26 @@ class MT5VirtualEmulator {
             this.dom.importParamsGrid.innerHTML = `<span style="color:#787b86; font-size:11px; padding:4px;">No se detectaron inputs adicionales. Se aplicarán parámetros cuantitativos predeterminados.</span>`;
             return;
         }
+        const esc = (v) => String(v === undefined || v === null ? '' : v)
+            .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
         this.dom.importParamsGrid.innerHTML = entries.map(([key, val]) => {
             const isBool = typeof val === 'boolean';
+            const isString = typeof val === 'string';
             const isFloat = typeof val === 'number' && !Number.isInteger(val);
             const step = isFloat ? '0.1' : '1';
+            let inputHtml = '';
+            if (isBool) {
+                inputHtml = `<input type="checkbox" id="mt5-imp-p-${key}" ${val ? 'checked' : ''} style="cursor:pointer;">`;
+            } else if (isString) {
+                inputHtml = `<input type="text" id="mt5-imp-p-${key}" value="${esc(val)}" style="width:100%; background:#131722; border:1px solid #2a2e39; color:#fff; font-size:10px; padding:2px 4px; border-radius:2px;">`;
+            } else {
+                inputHtml = `<input type="number" id="mt5-imp-p-${key}" value="${val}" step="${step}" style="width:100%; background:#131722; border:1px solid #2a2e39; color:#fff; font-size:10px; padding:2px 4px; border-radius:2px;">`;
+            }
             return `
                 <div style="background:#181b24; padding:4px 6px; border-radius:3px; border:1px solid #2a2e39;">
-                    <div style="font-size:10px; color:#5b8cff; font-family:monospace; margin-bottom:2px;" title="${key}">${key}:</div>
-                    ${isBool
-                        ? `<input type="checkbox" id="mt5-imp-p-${key}" ${val ? 'checked' : ''} style="cursor:pointer;">`
-                        : `<input type="number" id="mt5-imp-p-${key}" value="${val}" step="${step}" style="width:100%; background:#131722; border:1px solid #2a2e39; color:#fff; font-size:10px; padding:2px 4px; border-radius:2px;">`
-                    }
+                    <div style="font-size:10px; color:#5b8cff; font-family:monospace; margin-bottom:2px;" title="${esc(key)}">${esc(key)}:</div>
+                    ${inputHtml}
                 </div>
             `;
         }).join('');
@@ -829,8 +1007,16 @@ class MT5VirtualEmulator {
             if (formRiskMode === '1.0') formRiskMode = '';
             const riskMode = formRiskMode || (parsedJson && parsedJson.riskMode) || (this.currentImportBot && this.currentImportBot.riskMode) || 'LOTS';
 
-            let formRiskVal = (this.dom.importRiskVal && this.dom.importRiskVal.value !== undefined) ? parseFloat(this.dom.importRiskVal.value) : NaN;
-            const riskVal = (!isNaN(formRiskVal) && formRiskVal !== 1.0 ? formRiskVal : (parsedJson && parsedJson.riskValue !== undefined ? parsedJson.riskValue : (this.currentImportBot && this.currentImportBot.riskValue !== undefined ? this.currentImportBot.riskValue : (riskMode === 'LOTS' ? 0.10 : 1.0))));
+            let formRiskVal = (this.dom.importRiskVal && this.dom.importRiskVal.value !== undefined && this.dom.importRiskVal.value !== '')
+                ? parseFloat(this.dom.importRiskVal.value)
+                : NaN;
+            const riskVal = (Number.isFinite(formRiskVal) && formRiskVal > 0)
+                ? formRiskVal
+                : (parsedJson && parsedJson.riskValue !== undefined
+                    ? parsedJson.riskValue
+                    : (this.currentImportBot && this.currentImportBot.riskValue !== undefined
+                        ? this.currentImportBot.riskValue
+                        : (riskMode === 'LOTS' ? 0.10 : 1.0)));
 
             // Recopilar parámetros: base del bot cargado + grid visual + json manual
             const params = (this.currentImportBot && this.currentImportBot.params) ? { ...this.currentImportBot.params } : {};
@@ -838,8 +1024,14 @@ class MT5VirtualEmulator {
                 Object.keys(params).forEach(key => {
                     const inp = document.getElementById(`mt5-imp-p-${key}`);
                     if (inp) {
-                        if (inp.type === 'checkbox') params[key] = inp.checked;
-                        else params[key] = parseFloat(inp.value) || 0;
+                        if (inp.type === 'checkbox') {
+                            params[key] = inp.checked;
+                        } else if (inp.type === 'text') {
+                            params[key] = String(inp.value || '').trim();
+                        } else {
+                            const parsedN = parseFloat(inp.value);
+                            params[key] = Number.isFinite(parsedN) ? parsedN : 0;
+                        }
                     }
                 });
             }
@@ -848,18 +1040,21 @@ class MT5VirtualEmulator {
             }
 
             const timeframe = (parsedJson && parsedJson.timeframe) || (this.currentImportBot && this.currentImportBot.timeframe) || this.timeframe || '1h';
+            if (symbolsList.length === 0) symbolsList = [this.symbol || 'BTC-USD'];
+            const isMulti = symbolsList.length > 1;
 
             const bot = {
                 id: botId,
                 name: name,
                 symbol: symbolsList[0] || 'BTC-USD',
-                symbols: symbolsList.length > 0 ? symbolsList : [this.symbol || 'BTC-USD'],
-                multiAsset: symbolsList.length > 1,
+                symbols: symbolsList,
+                multiAsset: isMulti,
                 timeframe: timeframe,
                 magic: magic,
                 strategyType: strategyType,
                 riskMode: riskMode,
                 riskValue: riskVal,
+                allocatedCapital: (parsedJson && parsedJson.allocatedCapital) || 25000,
                 description: (parsedJson && parsedJson.description) || (this.currentImportBot && this.currentImportBot.description) || `Bot MT5 ${name} (${strategyType})`,
                 enabled: true,
                 params: params
@@ -878,7 +1073,7 @@ class MT5VirtualEmulator {
 
             // Sincronizar con el daemon 24/7 en segundo plano
             if (typeof fetch !== 'undefined') {
-                fetch('/api/mt5/daemon_configure', {
+                fetch(this.apiUrl('/api/mt5/daemon_configure'), {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({ bot: bot })
@@ -1021,6 +1216,28 @@ class MT5VirtualEmulator {
                 this.dom.modalImportBot.style.display = 'flex';
             });
         }
+        if (this.dom.btnToolbarAddBot && this.dom.modalImportBot) {
+            this.dom.btnToolbarAddBot.addEventListener('click', () => {
+                this.dom.modalImportBot.style.display = 'flex';
+            });
+        }
+        if (this.dom.btnCloseModalBotChart && this.dom.modalBotLiveChart) {
+            this.dom.btnCloseModalBotChart.addEventListener('click', () => {
+                this.dom.modalBotLiveChart.style.display = 'none';
+            });
+        }
+        if (this.dom.btnModalChartFit) {
+            this.dom.btnModalChartFit.addEventListener('click', () => {
+                if (this.modalChart && this.modalChart.timeScale()) {
+                    this.modalChart.timeScale().fitContent();
+                }
+            });
+        }
+        if (this.dom.modalSymbolSelect) {
+            this.dom.modalSymbolSelect.addEventListener('change', (e) => {
+                this.cambiarSimboloGraficoModal(e.target.value);
+            });
+        }
 
         // Dropzone interactivo
         if (this.dom.dropzone) {
@@ -1118,7 +1335,37 @@ class MT5VirtualEmulator {
             });
         }
 
-        // Modo 24/7 Cloud y Wake Lock
+        // Modo Paper Dual, 24/7 Cloud, Visor Móvil y Wake Lock
+        if (this.dom.runnerModeSelect) {
+            this.dom.runnerModeSelect.addEventListener('change', (e) => {
+                this.cambiarRunnerMode(e.target.value);
+            });
+        }
+        if (this.dom.btnMobileViewer) {
+            this.dom.btnMobileViewer.addEventListener('click', () => {
+                this.abrirModalVisorMovil();
+            });
+        }
+        const closeMobileModal = () => {
+            if (this.dom.modalMobileViewer) this.dom.modalMobileViewer.style.display = 'none';
+        };
+        if (this.dom.btnCloseMobileModal) this.dom.btnCloseMobileModal.addEventListener('click', closeMobileModal);
+        if (this.dom.btnCloseMobileFooter) this.dom.btnCloseMobileFooter.addEventListener('click', closeMobileModal);
+        if (this.dom.btnSaveMobileUrl) {
+            this.dom.btnSaveMobileUrl.addEventListener('click', () => {
+                this.guardarUrlServidorMovil();
+            });
+        }
+        if (this.dom.btnRefreshMobileInfo) {
+            this.dom.btnRefreshMobileInfo.addEventListener('click', () => {
+                this.refrescarInfoVisorMovil();
+            });
+        }
+        if (this.dom.btnCopyMobileUrl) {
+            this.dom.btnCopyMobileUrl.addEventListener('click', () => {
+                this.copiarEnlaceMovil();
+            });
+        }
         if (this.dom.btnToggle247) {
             this.dom.btnToggle247.addEventListener('click', () => {
                 this.toggleModo247();
@@ -1144,6 +1391,9 @@ class MT5VirtualEmulator {
 
         if (this.dom.btnPanicCloseAll) {
             this.dom.btnPanicCloseAll.addEventListener('click', () => {
+                if (this.runnerMode === 'mt5_demo' && typeof confirm === 'function') {
+                    if (!confirm('¿Cerrar TODAS las posiciones abiertas en tu cuenta MT5 Demo?')) return;
+                }
                 this.cerrarTodasLasPosiciones('Cierre Manual de Emergencia (Pánico)');
             });
         }
@@ -1271,32 +1521,46 @@ class MT5VirtualEmulator {
             if (this.dom.badgeMultiAsset) this.dom.badgeMultiAsset.style.display = 'none';
         }
 
+        if (this.dom.botSelect) this.dom.botSelect.value = botId;
         if (this.dom.symbolSelect) this.dom.symbolSelect.value = this.symbol;
         if (this.dom.tfSelect) this.dom.tfSelect.value = this.timeframe;
         this.renderizarFormularioParametros();
         this.currentCandles = [];
         this.cargarVelasYActualizar();
-        if (this.multiAsset) this.renderizarMatrizMultiActivo();
+        if (this.multiAsset) {
+            this.precargarVelasMultiActivo(this.basketSymbols, this.timeframe);
+            this.renderizarMatrizMultiActivo();
+        }
+        this.actualizarBotonEjecucion();
+        this.actualizarLeyendaOHLC();
         this.logJournal(`[BotSelected] Cargado bot: '${bot.name}' en ${this.symbol} (${this.timeframe}).`);
     }
 
     renderizarFormularioParametros() {
         const bot = this.botsCatalog[this.selectedBotId];
         if (!bot || !this.dom.paramsContainer) return;
+        const esc = (v) => String(v === undefined || v === null ? '' : v)
+            .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
         let html = '';
-        Object.entries(bot.params).forEach(([key, val]) => {
+        Object.entries(bot.params || {}).forEach(([key, val]) => {
             const isBool = typeof val === 'boolean';
+            const isString = typeof val === 'string';
             const isFloat = typeof val === 'number' && !Number.isInteger(val);
             const step = isFloat ? '0.1' : '1';
+            let inputHtml = '';
+            if (isBool) {
+                inputHtml = `<input type="checkbox" id="mt5-p-${key}" ${val ? 'checked' : ''} style="width:18px; height:18px; cursor:pointer;">`;
+            } else if (isString) {
+                inputHtml = `<input type="text" id="mt5-p-${key}" value="${esc(val)}" style="background:#131722; border:1px solid #2a2e39; color:#fff; padding:4px 8px; border-radius:4px; font-size:11px; width:130px;">`;
+            } else {
+                inputHtml = `<input type="number" id="mt5-p-${key}" value="${val}" step="${step}" style="background:#131722; border:1px solid #2a2e39; color:#fff; padding:4px 8px; border-radius:4px; font-size:11px; width:110px;">`;
+            }
 
             html += `
                 <div class="mt5-param-item">
                     <label>${this.formatearLabel(key)}:</label>
-                    ${isBool 
-                        ? `<input type="checkbox" id="mt5-p-${key}" ${val ? 'checked' : ''} style="width:18px; height:18px; cursor:pointer;">`
-                        : `<input type="number" id="mt5-p-${key}" value="${val}" step="${step}" style="background:#131722; border:1px solid #2a2e39; color:#fff; padding:4px 8px; border-radius:4px; font-size:11px; width:110px;">`
-                    }
+                    ${inputHtml}
                 </div>
             `;
         });
@@ -1304,12 +1568,18 @@ class MT5VirtualEmulator {
         this.dom.paramsContainer.innerHTML = html;
 
         // Conectar cambios inmediatos
-        Object.keys(bot.params).forEach(key => {
+        Object.keys(bot.params || {}).forEach(key => {
             const input = document.getElementById(`mt5-p-${key}`);
             if (input) {
                 input.addEventListener('change', (e) => {
-                    const isBool = typeof bot.params[key] === 'boolean';
-                    bot.params[key] = isBool ? e.target.checked : parseFloat(e.target.value);
+                    if (typeof bot.params[key] === 'boolean') {
+                        bot.params[key] = e.target.checked;
+                    } else if (typeof bot.params[key] === 'string') {
+                        bot.params[key] = String(e.target.value || '');
+                    } else {
+                        const parsed = parseFloat(e.target.value);
+                        bot.params[key] = Number.isFinite(parsed) ? parsed : 0;
+                    }
                     this.logJournal(`[ParamUpdate] ${key} = ${bot.params[key]}`);
                 });
             }
@@ -1384,15 +1654,19 @@ class MT5VirtualEmulator {
                 this.actualizarLeyendaOHLC(param);
             });
 
-            new ResizeObserver(() => this.resize()).observe(container);
+            if (this._resizeObserver) this._resizeObserver.disconnect();
+            this._resizeObserver = new ResizeObserver(() => this.resize());
+            this._resizeObserver.observe(container);
         }
     }
 
     actualizarLeyendaOHLC(param) {
         if (!this.dom.legend) return;
         const curSym = this.symbol;
-        const botName = this.botsCatalog[this.selectedBotId]?.name || 'MT5 Bot';
-        const statusBadge = this.isRunning ? `<span style="color:#089981; font-weight:bold;">● RUNNING</span>` : `<span style="color:#787b86;">⏸ PAUSED</span>`;
+        const bot = this.botsCatalog[this.selectedBotId];
+        const botName = bot?.name || 'MT5 Bot';
+        const isBotActive = this.isRunning && bot && (bot.enabled !== false);
+        const statusBadge = isBotActive ? `<span style="color:#089981; font-weight:bold;">● RUNNING</span>` : `<span style="color:#787b86;">⏸ PAUSED</span>`;
 
         if (!param || !param.time || !param.seriesData) {
             this.dom.legend.innerHTML = `<span style="font-weight: bold; color: #fff;">${curSym}</span> <span style="color:#5b8cff;">[${botName}]</span> ${statusBadge}`;
@@ -1489,37 +1763,426 @@ class MT5VirtualEmulator {
             }
         }
         if (!this.worker) {
-            console.warn('No se pudo inicializar Web Worker en ninguna de las rutas candidatas.');
+            console.warn('No se pudo inicializar Web Worker en ninguna de las rutas candidatas. Se utilizará temporizador local de respaldo.');
+        }
+    }
+
+    ensureLocalHeartbeat(active, intervalMs = 2500) {
+        if (this.localHeartbeatTimer) {
+            clearInterval(this.localHeartbeatTimer);
+            this.localHeartbeatTimer = null;
+        }
+        if (active && typeof setInterval !== 'undefined') {
+            const safeMs = Math.max(250, Number(intervalMs) || 2500);
+            this.localHeartbeatTimer = setInterval(() => {
+                if (this.isRunning) {
+                    this.onWorkerHeartbeat(Date.now());
+                }
+            }, safeMs);
+        }
+    }
+
+    simularTickVela(candles, sym) {
+        if (!candles || candles.length === 0) return null;
+        const last = candles[candles.length - 1];
+        const liveP = (window.QuantVisorLivePrices && window.QuantVisorLivePrices[sym]) || null;
+        const spec = this.symbolSpecs[sym] || { digits: 2, spread: 0.5 };
+        let newPrice = last.close;
+
+        if (liveP && liveP > 0 && Math.abs(liveP - last.close) / Math.max(1e-8, last.close) < 0.25) {
+            newPrice = liveP;
+        }
+
+        const updated = {
+            ...last,
+            symbol: sym,
+            high: parseFloat(Math.max(last.high, newPrice).toFixed(spec.digits)),
+            low: parseFloat(Math.min(last.low, newPrice).toFixed(spec.digits)),
+            close: parseFloat(newPrice.toFixed(spec.digits)),
+            volume: last.volume || 100
+        };
+        candles[candles.length - 1] = updated;
+        return updated;
+    }
+
+    getPriceDigits(sym) {
+        const s = String(sym || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+        if (/^(EURUSD|GBPUSD|AUDUSD|NZDUSD|USDCHF|USDCAD|EURGBP|EURCHF)/.test(s)) return 5;
+        if (/JPY/.test(s)) return 3;
+        return (this.symbolSpecs[sym] && this.symbolSpecs[sym].digits) || 2;
+    }
+
+    getServerApiBaseUrl() {
+        if (typeof window !== 'undefined' && window.location) {
+            const proto = String(window.location.protocol || '').toLowerCase();
+            const host = String(window.location.hostname || '').toLowerCase();
+            const hasRealTauri = Boolean(window.__TAURI_INTERNALS__)
+                || (Boolean(window.__TAURI__) && !window.__TAURI__.__isWebPolyfill);
+            const isTauri = hasRealTauri || host === 'tauri.localhost' || host.endsWith('.tauri.localhost') || proto === 'tauri:' || proto === 'file:';
+            if (!isTauri && (proto === 'http:' || proto === 'https:')) {
+                return '';
+            }
+        }
+        let configured = 'http://127.0.0.1:3000';
+        try {
+            if (typeof localStorage !== 'undefined') {
+                const stored = localStorage.getItem('quantvisor_mobile_server_url');
+                if (stored && stored.trim()) configured = stored.trim();
+            }
+        } catch (e) {}
+        return configured.replace(/\/+$/, '');
+    }
+
+    apiUrl(endpoint) {
+        const cleanEp = String(endpoint || '').startsWith('/') ? endpoint : `/${endpoint}`;
+        return `${this.getServerApiBaseUrl()}${cleanEp}`;
+    }
+
+    _avisarVelasSinteticas(sym) {
+        if (this._syntheticWarnedSyms && !this._syntheticWarnedSyms[sym]) {
+            this._syntheticWarnedSyms[sym] = true;
+            this.logJournal(`[AvisoMercado] Sin datos reales para ${sym}; se muestran velas de referencia sin abrir trades automáticos.`);
+        }
+    }
+
+    actualizarBadgeModoPaper() {
+        const el = this.dom && this.dom.paperGuardBadge;
+        if (!el) return;
+        if (this.realAccountBlocked) {
+            el.innerText = '🔒 CUENTA REAL BLOQUEADA — Cambia MT5 a Demo';
+            el.style.color = '#f23645';
+            el.style.background = 'rgba(242,54,69,0.18)';
+            el.style.borderColor = '#f23645';
+            return;
+        }
+        if (this.runnerMode === 'mt5_demo') {
+            if (this.mt5DemoInfo && this.mt5DemoInfo.connected) {
+                el.innerText = `🔒 MT5 DEMO LIVE (${this.mt5DemoInfo.server || 'DEMO'})`;
+                el.style.color = '#089981';
+                el.style.background = 'rgba(8,153,129,0.16)';
+                el.style.borderColor = 'rgba(8,153,129,0.5)';
+            } else {
+                el.innerText = '🔒 DEMO GUARD ON (Esperando mt5_bridge)';
+                el.style.color = '#f0b90b';
+                el.style.background = 'rgba(240,185,11,0.14)';
+                el.style.borderColor = 'rgba(240,185,11,0.45)';
+            }
+            return;
+        }
+        el.innerText = '🔒 SOLO PAPER / DEMO';
+        el.style.color = '#089981';
+        el.style.background = 'rgba(8,153,129,0.14)';
+        el.style.borderColor = 'rgba(8,153,129,0.45)';
+    }
+
+    cambiarRunnerMode(mode) {
+        const nextMode = mode === 'mt5_demo' ? 'mt5_demo' : 'sandbox';
+        this.runnerMode = nextMode;
+        this.realAccountBlocked = false;
+        try {
+            if (typeof localStorage !== 'undefined') {
+                localStorage.setItem('quantvisor_mt5_runner_mode', nextMode);
+            }
+        } catch (e) {}
+        if (this.dom.runnerModeSelect) this.dom.runnerModeSelect.value = nextMode;
+
+        if (nextMode === 'mt5_demo') {
+            this.logJournal('[Modo] Cambiado a MT5 Demo Live (PC) — lectura directa desde MetaTrader 5 con bloqueo anti-real.');
+            this.iniciarPollingMt5Demo();
+        } else {
+            this.detenerPollingMt5Demo();
+            this.mt5DemoInfo = null;
+            this.logJournal('[Modo] Cambiado a Sandbox Paper Virtual JS.');
+            this.actualizarUI();
+        }
+        this.actualizarBadgeModoPaper();
+        this.actualizarBotonEjecucion();
+    }
+
+    iniciarPollingMt5Demo() {
+        this.detenerPollingMt5Demo();
+        this.sincronizarMt5DemoEnVivo();
+        if (typeof setInterval !== 'undefined') {
+            this.mt5DemoPollTimer = setInterval(() => {
+                if (this.runnerMode === 'mt5_demo') {
+                    this.sincronizarMt5DemoEnVivo();
+                }
+            }, 2000);
+        }
+    }
+
+    detenerPollingMt5Demo() {
+        if (this.mt5DemoPollTimer) {
+            clearInterval(this.mt5DemoPollTimer);
+            this.mt5DemoPollTimer = null;
+        }
+    }
+
+    async sincronizarMt5DemoEnVivo() {
+        if (typeof fetch === 'undefined' || this._mt5DemoSyncInFlight) return false;
+        this._mt5DemoSyncInFlight = true;
+        try {
+            const resp = await fetch(this.apiUrl('/api/mt5_live/state?days=30'));
+            const data = await resp.json().catch(() => ({}));
+
+            if (resp.status === 403 && data && data.real_account_blocked) {
+                if (!this.realAccountBlocked) {
+                    this.logJournal(`🚨 [DEMO_ONLY GUARD] Cuenta REAL bloqueada (${data.broker || ''} #${data.login || ''}). Cambia MetaTrader 5 a una cuenta DEMO.`);
+                }
+                this.realAccountBlocked = true;
+                this.mt5DemoInfo = { connected: false };
+                this.isRunning = false;
+                this.actualizarBadgeModoPaper();
+                this.actualizarBotonEjecucion();
+                return false;
+            }
+
+            if (!resp.ok || !data || data.status !== 'connected') {
+                this.mt5DemoInfo = { connected: false };
+                this.realAccountBlocked = false;
+                this.actualizarBadgeModoPaper();
+                return false;
+            }
+
+            this.realAccountBlocked = false;
+            this.mt5DemoInfo = {
+                connected: true,
+                server: data.server || 'DEMO',
+                login: data.login || 0,
+                broker: data.broker || ''
+            };
+            this.isRunning = Boolean(data.trade_allowed);
+
+            if (data.account) {
+                this.account = Object.assign(this.account, data.account);
+            }
+            if (Array.isArray(data.openPositions)) {
+                this.openPositions = data.openPositions;
+            }
+            if (Array.isArray(data.closedPositions)) {
+                this.closedPositions = data.closedPositions;
+            }
+            if (Array.isArray(data.equityHistory) && data.equityHistory.length > 0) {
+                this.equityHistory = data.equityHistory;
+            }
+            this.mt5DemoFleet = Array.isArray(data.fleetByMagic) ? data.fleetByMagic : [];
+
+            this.actualizarBadgeModoPaper();
+            this.evaluarReglasPropFirm();
+            this.actualizarBotonEjecucion();
+            this.actualizarUI();
+            this.actualizarLineasPosiciones();
+            this.actualizarLeyendaOHLC();
+            return true;
+        } catch (err) {
+            this.mt5DemoInfo = { connected: false };
+            this.actualizarBadgeModoPaper();
+            return false;
+        } finally {
+            this._mt5DemoSyncInFlight = false;
+        }
+    }
+
+    abrirModalVisorMovil() {
+        if (this.dom.inputMobileServerUrl) {
+            const sameOriginBase = this.getServerApiBaseUrl() === '';
+            const defaultOrigin = (sameOriginBase && typeof window !== 'undefined' && window.location && window.location.origin && window.location.origin !== 'null')
+                ? window.location.origin
+                : 'http://127.0.0.1:3000';
+            let stored = defaultOrigin;
+            try {
+                if (typeof localStorage !== 'undefined') {
+                    const saved = localStorage.getItem('quantvisor_mobile_server_url');
+                    if (!sameOriginBase && saved && saved.trim()) stored = saved.trim();
+                }
+            } catch (e) {}
+            this.dom.inputMobileServerUrl.value = stored;
+        }
+        if (this.dom.modalMobileViewer) {
+            this.dom.modalMobileViewer.style.display = 'flex';
+        }
+        this.refrescarInfoVisorMovil();
+    }
+
+    guardarUrlServidorMovil() {
+        if (!this.dom.inputMobileServerUrl) return;
+        const val = String(this.dom.inputMobileServerUrl.value || 'http://127.0.0.1:3000').trim().replace(/\/+$/, '');
+        try {
+            if (typeof localStorage !== 'undefined') {
+                localStorage.setItem('quantvisor_mobile_server_url', val || 'http://127.0.0.1:3000');
+            }
+        } catch (e) {}
+        this.refrescarInfoVisorMovil();
+    }
+
+    async refrescarInfoVisorMovil() {
+        const statusEl = this.dom && this.dom.mobileAccessStatus;
+        const listEl = this.dom && this.dom.mobileUrlsList;
+        const qrCanvasEl = this.dom && this.dom.mobileQrCanvas;
+        if (!statusEl || !listEl || typeof fetch === 'undefined') return;
+        statusEl.innerText = '⏳ Consultando servidor móvil en PC...';
+        try {
+            const resp = await fetch(this.apiUrl('/api/mobile_access_info'));
+            if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+            const info = await resp.json();
+            const urls = [];
+            if (info.tunnelUrl) urls.push({ label: '🌐 Cloudflare HTTPS (1-toque App Android)', url: info.tunnelUrl, primary: true });
+            if (Array.isArray(info.lanUrls)) {
+                info.lanUrls.forEach((u, i) => urls.push({ label: `📶 Wi-Fi Local${i === 0 ? ' (Recomendada en casa)' : ''}`, url: u, primary: !info.tunnelUrl && i === 0 }));
+            }
+            const primary = info.primaryUrl || (urls[0] ? urls[0].url : '');
+            this._primaryMobileUrl = primary;
+
+            statusEl.innerHTML = `<span style="color:#089981; font-weight:bold;">🟢 Servidor móvil activo en puerto ${info.port}</span> · Auth remota: <strong>${info.authEnabled ? '🔒 Protegida (QV_PASSWORD)' : '⚠️ Solo Wi-Fi local (define QV_PASSWORD para 4G/5G)'}</strong>`;
+            if (qrCanvasEl) {
+                if (primary) {
+                    try {
+                        const qrResp = await fetch(this.apiUrl(`/api/qr.svg?url=${encodeURIComponent(primary)}`));
+                        const svgText = qrResp.ok ? await qrResp.text() : '';
+                        if (svgText && svgText.trim().startsWith('<svg')) {
+                            const hintText = (info.installReady || info.tunnelUrl)
+                                ? '<span style="color:#089981;">✅ HTTPS listo para instalar como App en Android (1 toque)</span>'
+                                : '<span style="color:#f0b90b;">📶 Solo Wi-Fi LAN · Para instalar como App ejecuta <code>instalar_app_celular.bat</code></span>';
+                            qrCanvasEl.innerHTML = `
+                                <div class="qv-qr-frame" style="width:176px; height:176px; background:#ffffff; padding:6px; border-radius:8px; display:flex; align-items:center; justify-content:center; box-shadow:0 4px 12px rgba(0,0,0,0.4); box-sizing:border-box;">
+                                    ${svgText}
+                                </div>
+                                <div style="font-size:11px; text-align:center; line-height:1.4;">${hintText}</div>
+                            `;
+                            qrCanvasEl.style.display = 'flex';
+                        } else {
+                            qrCanvasEl.style.display = 'none';
+                            qrCanvasEl.innerHTML = '';
+                        }
+                    } catch (qrErr) {
+                        qrCanvasEl.style.display = 'none';
+                        qrCanvasEl.innerHTML = '';
+                    }
+                } else {
+                    qrCanvasEl.style.display = 'none';
+                    qrCanvasEl.innerHTML = '';
+                }
+            }
+            listEl.innerHTML = urls.length > 0
+                ? urls.map(item => `
+                    <div style="background:#131722; border:1px solid ${item.primary ? '#089981' : '#2a2e39'}; border-radius:6px; padding:8px 10px; display:flex; justify-content:space-between; align-items:center; gap:8px;">
+                        <div style="min-width:0;">
+                            <div style="font-size:10px; color:#787b86; font-weight:600;">${item.label}</div>
+                            <code style="font-size:12px; color:#5b8cff; word-break:break-all;">${item.url}</code>
+                        </div>
+                        <button type="button" class="bt-btn secondary" style="font-size:10px; flex-shrink:0;" onclick="window.MT5Emulator && window.MT5Emulator.copiarEnlaceMovil('${item.url}')">Copiar</button>
+                    </div>
+                  `).join('')
+                : `<div style="font-size:11px; color:#787b86;">No se detectaron IPs LAN. Usa <code>http://IP_DE_TU_PC:${info.port}</code>.</div>`;
+        } catch (err) {
+            this._primaryMobileUrl = '';
+            if (qrCanvasEl) {
+                qrCanvasEl.style.display = 'none';
+                qrCanvasEl.innerHTML = '';
+            }
+            statusEl.innerHTML = `<span style="color:#f0b90b; font-weight:bold;">⚠️ No se detectó mobile_server.js activo</span>`;
+            listEl.innerHTML = `<div style="font-size:11px; color:#d1d4dc; line-height:1.5; background:#131722; border:1px solid #2a2e39; border-radius:6px; padding:10px;">
+                Ejecuta <code>iniciar_paper_movil.bat</code> en tu PC para activar el Puente MT5 Demo + Servidor Móvil PWA y luego pulsa <strong>Actualizar</strong>.
+            </div>`;
+        }
+    }
+
+    copiarEnlaceMovil(customUrl = null) {
+        const target = customUrl || this._primaryMobileUrl;
+        if (!target) {
+            if (typeof alert === 'function') alert('No hay una URL móvil disponible todavía. Pulsa Actualizar tras iniciar iniciar_paper_movil.bat.');
+            return;
+        }
+        if (typeof navigator !== 'undefined' && navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+            navigator.clipboard.writeText(target).catch(() => {});
+        }
+        if (this.dom && this.dom.btnCopyMobileUrl) {
+            const btn = this.dom.btnCopyMobileUrl;
+            btn.innerText = '✅ Enlace Copiado';
+            setTimeout(() => { btn.innerText = '📋 Copiar Enlace Principal'; }, 1500);
         }
     }
 
     onWorkerHeartbeat(time) {
+        const nowMs = Date.now();
+        if (this._lastHeartbeatMs && (nowMs - this._lastHeartbeatMs) < 900) {
+            return; // Evitar disparo duplicado entre WebWorker y fallback timer
+        }
+        this._lastHeartbeatMs = nowMs;
+
+        if (this.runnerMode === 'mt5_demo') {
+            this.sincronizarMt5DemoEnVivo();
+            return;
+        }
+
         if (this.modo247) {
             this.sincronizarConServidor();
-            return;
+            if (this.serverDisponible) return;
         }
 
         if (!this.isRunning || this.account.status !== 'ACTIVE') return;
 
-        // Evaluar señales de toda la flota de bots habilitada
-        this.evaluarLogicaFlota();
+        // Refresco periódico automático de velas de fondo para toda la flota (cada ~30 segundos)
+        this.bgCandleSyncCounter = (this.bgCandleSyncCounter || 0) + 1;
+        if (this.bgCandleSyncCounter >= 12) { // 12 ticks * 2.5s = 30s
+            this.bgCandleSyncCounter = 0;
+            this.actualizarVelasFlotaBackground();
+        }
 
+        // 1. Asegurar y actualizar la vela en vivo del símbolo principal del gráfico
+        if (!this.currentCandles || this.currentCandles.length < 30) {
+            this.currentCandles = this.multiAssetCandles[this.symbol] || this.generarVelasFallback(this.symbol, 200);
+        }
+        const updatedMain = this.simularTickVela(this.currentCandles, this.symbol);
+        if (updatedMain && this.candleSeries) {
+            try { this.candleSeries.update(updatedMain); } catch (e) {}
+        }
+        if (updatedMain) {
+            this.procesarTicksEnPosiciones(updatedMain);
+        }
+
+        // 2. Actualizar ticks y evaluar SL/TP/Trailing en todos los símbolos de la cesta y flota activa
+        const allSyms = new Set(this.basketSymbols || []);
+        Object.values(this.botsCatalog).forEach(b => {
+            if (b && b.enabled !== false) {
+                const syms = Array.isArray(b.symbols) && b.symbols.length > 0 ? b.symbols : [b.symbol || 'BTC-USD'];
+                syms.forEach(s => { if (s) allSyms.add(s); });
+            }
+        });
+        this.openPositions.forEach(p => { if (p && p.symbol) allSyms.add(p.symbol); });
+
+        allSyms.forEach(sym => {
+            if (!this.multiAssetCandles[sym] || this.multiAssetCandles[sym].length < 35) {
+                this.multiAssetCandles[sym] = (sym === this.symbol && this.currentCandles && this.currentCandles.length >= 35)
+                    ? this.currentCandles.slice()
+                    : this.generarVelasFallback(sym, 200);
+            }
+            const symCandle = (sym === this.symbol && updatedMain)
+                ? updatedMain
+                : this.simularTickVela(this.multiAssetCandles[sym], sym);
+            if (symCandle && sym !== this.symbol) {
+                this.procesarTicksEnPosiciones(symCandle);
+            }
+        });
+
+        // 3. Actualizar matriz multi-activo y evaluar flota activa una sola vez por ciclo
         if (this.multiAsset) {
             this.evaluarLogicaMultiActivo();
-        } else {
-            if (this.currentCandles && this.currentCandles.length > 0) {
-                const last = this.currentCandles[this.currentCandles.length - 1];
-                const delta = (Math.random() - 0.49) * (last.close * 0.0005);
-                const newPrice = last.close + delta;
-                const spec = this.symbolSpecs[this.symbol] || { digits: 2 };
-                const updatedCandle = {
-                    ...last,
-                    high: Math.max(last.high, newPrice),
-                    low: Math.min(last.low, newPrice),
-                    close: parseFloat(newPrice.toFixed(spec.digits))
-                };
-                this.onTick(updatedCandle);
+        }
+        this.evaluarLogicaFlota();
+
+        // 4. Evaluar reglas de cumplimiento Prop Firm y refrescar UI
+        this.evaluarReglasPropFirm();
+        this.actualizarUI();
+
+        // 5. Si la ventana de gráfico en vivo (modal) está abierta, sincronizar vela y órdenes en tiempo real
+        if (this.dom.modalBotLiveChart && this.dom.modalBotLiveChart.style.display !== 'none' && this.modalLiveSymbol) {
+            const modalCandles = this.multiAssetCandles[this.modalLiveSymbol];
+            if (modalCandles && modalCandles.length > 0 && this.modalCandleSeries) {
+                const lastM = modalCandles[modalCandles.length - 1];
+                try { this.modalCandleSeries.update(lastM); } catch (e) {}
             }
+            this.actualizarGraficoEnVivoModal();
         }
     }
 
@@ -1582,23 +2245,10 @@ class MT5VirtualEmulator {
             }
 
             if (typeof fetch !== 'undefined') {
-                const bot = this.botsCatalog[this.selectedBotId];
-                fetch('/api/mt5/daemon_configure', {
+                fetch(this.apiUrl('/api/mt5/daemon_control'), {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({
-                        bot: bot,
-                        symbols: this.basketSymbols,
-                        riskMode: this.challengeConfig.riskMode,
-                        riskValue: this.challengeConfig.riskValue,
-                        tier: this.challengeConfig.tier
-                    })
-                }).then(() => {
-                    return fetch('/api/mt5/daemon_control', {
-                        method: 'POST',
-                        headers: { 'Content-Type': 'application/json' },
-                        body: JSON.stringify({ action: 'START' })
-                    });
+                    body: JSON.stringify({ action: 'START' })
                 }).then(() => {
                     this.sincronizarConServidor();
                 }).catch(err => {
@@ -1631,9 +2281,13 @@ class MT5VirtualEmulator {
     async sincronizarConServidor() {
         if (typeof fetch === 'undefined') return;
         try {
-            const resp = await fetch('/api/mt5/daemon_state');
-            if (!resp.ok) return;
+            const resp = await fetch(this.apiUrl('/api/mt5/daemon_state'));
+            if (!resp.ok) {
+                this.serverDisponible = false;
+                return;
+            }
             const data = await resp.json();
+            this.serverDisponible = true;
             if (data && data.account) {
                 this.account = Object.assign(this.account, data.account);
                 if (Array.isArray(data.openPositions)) this.openPositions = data.openPositions;
@@ -1662,7 +2316,7 @@ class MT5VirtualEmulator {
                 }
             }
         } catch (e) {
-            // Silencioso en desconexión transitoria
+            this.serverDisponible = false;
         }
     }
 
@@ -1670,52 +2324,107 @@ class MT5VirtualEmulator {
     // MOTOR DE EJECUCIÓN MQL5: ON_TICK & FORWARD TESTING EN TIEMPO REAL
     // =========================================================================
     toggleEjecucionBot() {
-        this.isRunning = !this.isRunning;
-        this.actualizarBotonEjecucion();
+        if (this.runnerMode === 'mt5_demo') {
+            this.logJournal('[MT5 Demo Live] Los EAs corren en terminal64.exe (PC). Sincronizando estado Demo...');
+            this.sincronizarMt5DemoEnVivo();
+            this.actualizarBotonEjecucion();
+            return;
+        }
+        const bot = this.botsCatalog[this.selectedBotId];
+        if (!bot) return;
 
-        if (this.isRunning) {
-            this.logJournal(`[BotStarted] Bot activado para ejecución en vivo.`);
+        // Alternar el estado habilitado del bot seleccionado en la barra superior
+        const nuevoEstado = !(bot.enabled !== false);
+        bot.enabled = nuevoEstado;
+        this.guardarBotsCustom();
+        this.actualizarBadgeFlota();
+        if (this.activeTab === 'mt5-tab-fleet') this.renderizarFlotaBots();
+
+        if (nuevoEstado) {
+            this.isRunning = true;
+            if (this.account.status !== 'ACTIVE') {
+                this.reiniciarCuenta(this.challengeConfig.tier);
+            }
+            this.logJournal(`[BotStarted] Bot '${bot.name}' activado para ejecución.`);
+            this.cargarVelasYActualizar();
+            this.actualizarVelasFlotaBackground().then(() => {
+                if (this.isRunning && this.account.status === 'ACTIVE') {
+                    if (this.multiAsset) this.evaluarLogicaMultiActivo();
+                    this.evaluarLogicaBot();
+                    this.evaluarLogicaFlota();
+                }
+            }).catch(() => {});
+
             if (this.multiAsset) {
                 this.evaluarLogicaMultiActivo();
-            } else {
-                this.evaluarLogicaBot();
             }
+            this.evaluarLogicaBot();
+            this.evaluarLogicaFlota();
+
             if (this.worker) {
                 this.worker.postMessage({ type: 'START', intervalMs: 2500 });
             }
+            this.ensureLocalHeartbeat(true, 2500);
+
             if (this.modo247 && typeof fetch !== 'undefined') {
-                fetch('/api/mt5/daemon_control', {
+                fetch(this.apiUrl('/api/mt5/daemon_control'), {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({ action: 'START' })
                 }).catch(() => {});
             }
         } else {
-            this.logJournal(`[BotPaused] Bot pausado.`);
-            if (!this.modo247 && this.worker) {
-                this.worker.postMessage({ type: 'STOP' });
-            }
-            if (this.modo247 && typeof fetch !== 'undefined') {
-                fetch('/api/mt5/daemon_control', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ action: 'PAUSE' })
-                }).catch(() => {});
+            this.logJournal(`[BotPaused] Bot '${bot.name}' pausado.`);
+            const hayOtrosActivos = Object.values(this.botsCatalog).some(b => b.enabled !== false);
+            if (!hayOtrosActivos) {
+                this.isRunning = false;
+                if (!this.modo247 && this.worker) {
+                    this.worker.postMessage({ type: 'STOP' });
+                }
+                this.ensureLocalHeartbeat(false);
+                if (this.modo247 && typeof fetch !== 'undefined') {
+                    fetch(this.apiUrl('/api/mt5/daemon_control'), {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ action: 'PAUSE' })
+                    }).catch(() => {});
+                }
             }
         }
+
+        this.actualizarBotonEjecucion();
+        this.actualizarLeyendaOHLC();
         this.actualizarUI();
     }
 
     actualizarBotonEjecucion() {
         if (!this.dom.btnToggleRun) return;
-        if (this.isRunning) {
+        if (this.runnerMode === 'mt5_demo') {
+            this.dom.btnToggleRun.innerHTML = '🔄 Sincronizar Demo';
+            this.dom.btnToggleRun.classList.add('primary');
+            this.dom.btnToggleRun.classList.remove('secondary');
+            this.dom.btnToggleRun.style.background = 'rgba(8, 153, 129, 0.22)';
+            this.dom.btnToggleRun.style.color = '#089981';
+            this.dom.btnToggleRun.style.borderColor = '#089981';
+            return;
+        }
+        const selectedBot = this.botsCatalog[this.selectedBotId];
+        const isBotActive = this.isRunning && selectedBot && (selectedBot.enabled !== false);
+
+        if (isBotActive) {
             this.dom.btnToggleRun.innerHTML = 'Pausar Bot';
             this.dom.btnToggleRun.classList.remove('primary');
             this.dom.btnToggleRun.classList.add('secondary');
+            this.dom.btnToggleRun.style.background = 'rgba(242,54,69,0.2)';
+            this.dom.btnToggleRun.style.color = '#f23645';
+            this.dom.btnToggleRun.style.borderColor = '#f23645';
         } else {
-            this.dom.btnToggleRun.innerHTML = 'Iniciar Bot en Vivo';
+            this.dom.btnToggleRun.innerHTML = 'Activar Bot';
             this.dom.btnToggleRun.classList.add('primary');
             this.dom.btnToggleRun.classList.remove('secondary');
+            this.dom.btnToggleRun.style.background = '';
+            this.dom.btnToggleRun.style.color = '';
+            this.dom.btnToggleRun.style.borderColor = '';
         }
     }
 
@@ -1741,6 +2450,18 @@ class MT5VirtualEmulator {
             } else if (last && liveCandle.time > last.time) {
                 this.currentCandles.push(liveCandle);
                 this.candleSeries.update(liveCandle);
+            }
+        }
+
+        // Mantener actualizado el búfer multi-activo
+        const cSym = liveCandle.symbol || this.symbol;
+        if (this.multiAssetCandles[cSym] && this.multiAssetCandles[cSym].length > 0) {
+            const lastM = this.multiAssetCandles[cSym][this.multiAssetCandles[cSym].length - 1];
+            if (lastM && lastM.time === liveCandle.time) {
+                this.multiAssetCandles[cSym][this.multiAssetCandles[cSym].length - 1] = liveCandle;
+            } else if (lastM && liveCandle.time > lastM.time) {
+                this.multiAssetCandles[cSym].push(liveCandle);
+                if (this.multiAssetCandles[cSym].length > 500) this.multiAssetCandles[cSym].shift();
             }
         }
 
@@ -1775,29 +2496,45 @@ class MT5VirtualEmulator {
             }
 
             const spec = this.symbolSpecs[pos.symbol] || this.symbolSpecs[this.symbol] || { contractSize: 1, pointVal: 1, spread: 1.0, digits: 2 };
-            pos.currentPrice = curPrice;
 
-            // Cálculo de PnL en vivo
+            // Cálculo de PnL en vivo con spread simétrico
             const isBuy = pos.type === 'BUY';
-            const priceDiff = isBuy ? (curPrice - pos.openPrice) : (pos.openPrice - curPrice);
+            const halfSpread = (spec.spread || 0) * 0.5;
+            const markPrice = isBuy ? (curPrice - halfSpread) : (curPrice + halfSpread);
+            pos.currentPrice = parseFloat(markPrice.toFixed(spec.digits));
+            const priceDiff = isBuy ? (pos.currentPrice - pos.openPrice) : (pos.openPrice - pos.currentPrice);
             pos.profit = (priceDiff * pos.lots * spec.pointVal) - pos.commission;
             pos.profitPct = (pos.profit / this.account.initialBalance) * 100;
             floatingSum += pos.profit;
 
-            // Verificación de Stop Loss (SL)
+            // Verificación de Stop Loss (SL) en tiempo real
+            // En trading en vivo, el SL se evalúa contra el precio de mercado actual (markPrice)
+            // para evitar que el High/Low histórico previo a la apertura de la orden la liquide falsamente
             if (pos.sl > 0) {
-                const hitSL = isBuy ? (candle.low <= pos.sl) : (candle.high >= pos.sl);
+                const hitSL = isBuy ? (markPrice <= pos.sl) : (markPrice >= pos.sl);
                 if (hitSL) {
                     this.cerrarPosicion(pos.ticket, pos.sl, 'Stop Loss (SL)');
                     continue;
                 }
             }
 
-            // Verificación de Take Profit (TP)
+            // Verificación de Take Profit (TP) en tiempo real
             if (pos.tp > 0) {
-                const hitTP = isBuy ? (candle.high >= pos.tp) : (candle.low <= pos.tp);
+                const hitTP = isBuy ? (markPrice >= pos.tp) : (markPrice <= pos.tp);
                 if (hitTP) {
                     this.cerrarPosicion(pos.ticket, pos.tp, 'Take Profit (TP)');
+                    continue;
+                }
+            }
+
+            // Verificación de Cierre por Horizonte Temporal (Horizon Exit / maxBars)
+            if (pos.maxBars && pos.maxBars > 0) {
+                const candleSec = candle.time > 1e11 ? Math.floor(candle.time / 1000) : candle.time;
+                const openSec = (pos.openCandleTime || pos.time) > 1e11 ? Math.floor((pos.openCandleTime || pos.time) / 1000) : (pos.openCandleTime || pos.time);
+                const tfSec = this.timeframe === '15m' ? 900 : (this.timeframe === '1h' ? 3600 : 900);
+                const barsElapsed = Math.floor((candleSec - openSec) / tfSec);
+                if (barsElapsed >= pos.maxBars) {
+                    this.cerrarPosicion(pos.ticket, markPrice, `Horizon Exit (${pos.maxBars} velas sin resolución)`);
                     continue;
                 }
             }
@@ -1805,15 +2542,24 @@ class MT5VirtualEmulator {
             // Trailing Stop dinámico por bot (Magic Number)
             const bot = Object.values(this.botsCatalog).find(b => b.magic === pos.magic) || this.botsCatalog[this.selectedBotId];
             if (bot && bot.params && bot.params.useTrailing && pos.profit > 0) {
-                const trailDist = (pos.openPrice * 0.015); // 1.5% o trailing ATR
+                let trailDist = pos.openPrice * 0.015;
+                if (bot.params.trailingPct) {
+                    trailDist = pos.openPrice * (bot.params.trailingPct / 100);
+                } else if (bot.params.trailingAtrMult) {
+                    const symCandles = this.multiAssetCandles[pos.symbol] || (this.symbol === pos.symbol ? this.currentCandles : null);
+                    const atrVal = this.calcularATR(symCandles, bot.params.atrPeriod || 14);
+                    if (Number.isFinite(atrVal) && atrVal > 0) {
+                        trailDist = atrVal * bot.params.trailingAtrMult;
+                    }
+                }
                 if (isBuy) {
-                    const newSL = curPrice - trailDist;
+                    const newSL = pos.currentPrice - trailDist;
                     if (newSL > (pos.sl || 0) && newSL > pos.openPrice) {
                         pos.sl = parseFloat(newSL.toFixed(spec.digits));
                         this.logJournal(`[TrailingStop] Ticket #${pos.ticket} (${bot.name}) SL ajustado a ${pos.sl}`);
                     }
                 } else {
-                    const newSL = curPrice + trailDist;
+                    const newSL = pos.currentPrice + trailDist;
                     if ((pos.sl === 0 || newSL < pos.sl) && newSL < pos.openPrice) {
                         pos.sl = parseFloat(newSL.toFixed(spec.digits));
                         this.logJournal(`[TrailingStop] Ticket #${pos.ticket} (${bot.name}) SL ajustado a ${pos.sl}`);
@@ -1844,14 +2590,129 @@ class MT5VirtualEmulator {
     }
 
     evaluarLogicaBot() {
-        const candles = this.currentCandles;
-        if (!candles || candles.length < 30) return;
-
-        // No abrir más de 2 operaciones simultáneas para proteger la cuenta fondeada
-        if (this.openPositions.length >= 2) return;
-
         const bot = this.botsCatalog[this.selectedBotId];
-        if (!bot) return;
+        if (!bot || bot.enabled === false) return; // Si el bot está pausado / deshabilitado (OFF), NO opera
+
+        const botMagic = bot.magic || this.magicNumber;
+        const isThisBotPos = (p) => bot.id === 'port_v22_2assets' ? (p.magic >= 920000 && p.magic <= 920003) : (p.magic === botMagic);
+        const botOpenCount = this.openPositions.filter(isThisBotPos).length;
+        const maxConcurrent = (bot && bot.params && bot.params.maxConcurrent) || (bot.multiAsset ? 4 : 2);
+        if (botOpenCount >= maxConcurrent || this.openPositions.length >= 12) return;
+
+        const stratType = bot.strategyType || bot.id;
+
+        // 0A. Portafolio Cuantitativo Institucional V22 (M15 - EURUSD & XAUUSD - 4 Patrones)
+        if (stratType === 'quant_portfolio_v22' || bot.id === 'port_v22_2assets') {
+            QUANT_PORTFOLIO_V22_PATTERNS.forEach((pattern, patIdx) => {
+                const sym = pattern.symbol;
+                if (this.openPositions.some(p => p.magic === pattern.magic)) return;
+                const portOpen = this.openPositions.filter(p => p.magic >= 920000 && p.magic < 920004);
+                if (portOpen.length >= (bot.params.maxConcurrent || 4)) return;
+
+                let candles = this.multiAssetCandles[sym] || (this.symbol === sym ? this.currentCandles : null);
+                if (!candles || candles.length < 35) {
+                    candles = this.generarVelasFallback(sym, 200);
+                    this.multiAssetCandles[sym] = candles;
+                }
+                const curBar = candles[candles.length - 1];
+                if (!this.puedeOperar(pattern.magic, sym, curBar.time)) return;
+
+                const scaler = QUANT_PORTFOLIO_V22_SCALERS[sym];
+                const matchRes = this.evaluarPatronQuantPortfolio(candles, pattern, scaler);
+                if (matchRes && matchRes.match) {
+                    if (candles._isSyntheticFallback) {
+                        this._avisarVelasSinteticas(sym);
+                        return;
+                    }
+                    const curPrice = candles[candles.length - 1].close;
+                    const isBuy = matchRes.direction === 'BUY';
+                    const slPrice = isBuy ? (curPrice - matchRes.atr * matchRes.slMult) : (curPrice + matchRes.atr * matchRes.slMult);
+                    const tpPrice = isBuy ? (curPrice + matchRes.atr * matchRes.tpMult) : (curPrice - matchRes.atr * matchRes.tpMult);
+                    const lots = this.calcularLotajeParaBotYPonderacion(bot, sym, curPrice, slPrice, pattern.weight);
+                    const comment = `P#${patIdx + 1} ID:${pattern.id} [${sym}]`;
+                    this.orderSend(sym, matchRes.direction, lots, curPrice, slPrice, tpPrice, comment, pattern.magic, bot.name, pattern.max_bars);
+                    this.logJournal(`[PORTFOLIO SIGNAL] ${sym} P#${patIdx + 1} (${matchRes.direction}) detectado! Dist: ${matchRes.distance.toFixed(4)} <= ${pattern.tolerance}`);
+                }
+            });
+            return;
+        }
+
+        // 0B. Portafolio Multi-Estrategia H1 (XAUUSD + BTC-USD + ETH-USD + SOL-USD)
+        if (stratType === 'quant_portfolio_h1' || bot.id === 'port_v22_2s' || bot.id === 'port_v21_btc_quad') {
+            const symbols = (Array.isArray(bot.symbols) && bot.symbols.length > 0) ? bot.symbols : ['XAUUSD', 'BTC-USD'];
+            symbols.forEach(sym => {
+                if (this.openPositions.some(p => p.symbol === sym && p.magic === bot.magic)) return;
+                let candles = this.multiAssetCandles[sym] || (this.symbol === sym ? this.currentCandles : null);
+                if (!candles || candles.length < 30) {
+                    candles = this.generarVelasFallback(sym, 200);
+                    this.multiAssetCandles[sym] = candles;
+                }
+
+                const curBar = candles[candles.length - 1];
+                const lastBar = candles[candles.length - 2];
+                if (!this.puedeOperar(bot.magic, sym, curBar.time)) return;
+                const curPrice = curBar.close;
+                const atr = this.calcularATR(candles, 14);
+                let signal = null, slPrice = 0, tpPrice = 0;
+
+                const lookback = candles.slice(-25, -1);
+                const shortLookback = candles.slice(-7, -1);
+                if (lookback.length >= 24 && shortLookback.length >= 6) {
+                    const maxH = Math.max(...lookback.map(c => c.high));
+                    const minL = Math.min(...lookback.map(c => c.low));
+                    const shortMaxH = Math.max(...shortLookback.map(c => c.high));
+                    const shortMinL = Math.min(...shortLookback.map(c => c.low));
+                    const emaFast = this.calcularEMA(candles, 21);
+
+                    if (sym === 'XAUUSD') {
+                        if ((curBar.high >= maxH || (curBar.close >= shortMaxH && curPrice > emaFast)) && curBar.close > lastBar.close) {
+                            signal = 'BUY';
+                            slPrice = curPrice - (atr * 1.5);
+                            tpPrice = curPrice + (atr * 3.0);
+                        } else if ((curBar.low <= minL || (curBar.close <= shortMinL && curPrice < emaFast)) && curBar.close < lastBar.close) {
+                            signal = 'SELL';
+                            slPrice = curPrice + (atr * 1.5);
+                            tpPrice = curPrice - (atr * 3.0);
+                        }
+                    } else {
+                        const emaVal = this.calcularEMA(candles, 50);
+                        if (curPrice > emaVal && (curBar.high >= maxH || (curBar.close >= shortMaxH && curBar.close > lastBar.close))) {
+                            signal = 'BUY';
+                            slPrice = curPrice - (atr * 1.25);
+                            tpPrice = curPrice + (atr * 3.2);
+                        } else if (curPrice < emaVal && (curBar.low <= minL || (curBar.close <= shortMinL && curBar.close < lastBar.close))) {
+                            signal = 'SELL';
+                            slPrice = curPrice + (atr * 1.25);
+                            tpPrice = curPrice - (atr * 3.2);
+                        }
+                    }
+                }
+
+                if (signal) {
+                    if (candles._isSyntheticFallback) {
+                        this._avisarVelasSinteticas(sym);
+                        return;
+                    }
+                    const curBarTime = curBar.time;
+                    if (!this.puedeOperar(bot.magic, sym, curBarTime)) return;
+                    const weight = 1 / Math.max(1, symbols.length);
+                    const lots = this.calcularLotajeParaBotYPonderacion(bot, sym, curPrice, slPrice, weight);
+                    const ticket = this.orderSend(sym, signal, lots, curPrice, slPrice, tpPrice, `[H1 Alpha] ${sym}`, bot.magic, bot.name, 24);
+                    if (ticket) {
+                        this.registrarOperacion(bot.magic, sym, curBarTime);
+                    }
+                }
+            });
+            return;
+        }
+
+        let candles = this.currentCandles;
+        if (!candles || candles.length < 30) {
+            candles = this.multiAssetCandles[this.symbol] || this.generarVelasFallback(this.symbol, 200);
+            this.currentCandles = candles;
+        }
+
+        if (this.openPositions.some(p => p.symbol === this.symbol && p.magic === botMagic)) return;
 
         const lastBar = candles[candles.length - 2];
         const curBar = candles[candles.length - 1];
@@ -1861,24 +2722,26 @@ class MT5VirtualEmulator {
         let slPrice = 0;
         let tpPrice = 0;
 
-        const stratType = bot.strategyType || bot.id;
-
         // 1. Donchian Breakout (Gold Rush, EURUSD VCP o Custom)
         if (stratType === 'donchian_breakout' || bot.id === 'gold_rush' || bot.id === 'eurusd_vcp') {
             const period = bot.params.donchianPeriod || (bot.id === 'eurusd_vcp' ? 10 : 51);
-            const lookback = candles.slice(-period - 2, -2);
-            if (lookback.length >= period) {
+            const lookback = candles.slice(-period - 1, -1);
+            const fastLookback = candles.slice(-Math.min(period, 8) - 1, -1);
+            if (lookback.length >= Math.min(period, 10) && fastLookback.length >= 5) {
                 const maxHigh = Math.max(...lookback.map(c => c.high));
                 const minLow = Math.min(...lookback.map(c => c.low));
+                const fastHigh = Math.max(...fastLookback.map(c => c.high));
+                const fastLow = Math.min(...fastLookback.map(c => c.low));
+                const emaTrend = this.calcularEMA(candles, 21);
                 const atr = this.calcularATR(candles, bot.params.atrPeriod || 14);
                 const slMult = bot.params.slAtrMult || 1.5;
                 const tpMult = bot.params.tpAtrMult || 3.0;
 
-                if (curBar.high >= maxHigh && curBar.close > lastBar.close) {
+                if ((curBar.high >= maxHigh || (curBar.close >= fastHigh && curPrice > emaTrend)) && curBar.close > lastBar.close) {
                     signal = 'BUY';
                     slPrice = curPrice - (atr * slMult);
                     tpPrice = curPrice + (atr * tpMult);
-                } else if (curBar.low <= minLow && curBar.close < lastBar.close) {
+                } else if ((curBar.low <= minLow || (curBar.close <= fastLow && curPrice < emaTrend)) && curBar.close < lastBar.close) {
                     signal = 'SELL';
                     slPrice = curPrice + (atr * slMult);
                     tpPrice = curPrice - (atr * tpMult);
@@ -1889,22 +2752,25 @@ class MT5VirtualEmulator {
         // 2. Bitcoin VCP Breakout & Expansion (BTC-USD o VCP Squeeze)
         else if (stratType === 'vcp_squeeze' || bot.id === 'btc_vcp') {
             const emaPeriod = bot.params.emaPeriod || 200;
-            const emaVal = this.calcularEMA(candles, emaPeriod);
+            const emaVal = this.calcularEMA(candles, Math.min(emaPeriod, candles.length - 5));
             const atr = this.calcularATR(candles, bot.params.atrPeriod || 14);
             const period = bot.params.donchianPeriod || 24;
-            const lookback = candles.slice(-period - 2, -2);
+            const lookback = candles.slice(-period - 1, -1);
+            const fastLookback = candles.slice(-8, -1);
 
-            if (lookback.length >= period) {
+            if (lookback.length >= Math.min(period, 10) && fastLookback.length >= 5) {
                 const maxH = Math.max(...lookback.map(c => c.high));
                 const minL = Math.min(...lookback.map(c => c.low));
+                const fastH = Math.max(...fastLookback.map(c => c.high));
+                const fastL = Math.min(...fastLookback.map(c => c.low));
                 const slMult = bot.params.slAtrMult || 1.25;
                 const tpMult = bot.params.tpAtrMult || 3.2;
 
-                if (curPrice > emaVal && curBar.high >= maxH) {
+                if (curPrice > emaVal && (curBar.high >= maxH || (curBar.close >= fastH && curBar.close > lastBar.close))) {
                     signal = 'BUY';
                     slPrice = curPrice - (atr * slMult);
                     tpPrice = curPrice + (atr * tpMult);
-                } else if (curPrice < emaVal && curBar.low <= minL) {
+                } else if (curPrice < emaVal && (curBar.low <= minL || (curBar.close <= fastL && curBar.close < lastBar.close))) {
                     signal = 'SELL';
                     slPrice = curPrice + (atr * slMult);
                     tpPrice = curPrice - (atr * tpMult);
@@ -1924,11 +2790,11 @@ class MT5VirtualEmulator {
             const slMult = bot.params.slAtrMult || 2.0;
             const tpMult = bot.params.tpAtrMult || 4.0;
 
-            if (emaFastPrev <= emaSlowPrev && emaFastCur > emaSlowCur) {
+            if ((emaFastPrev <= emaSlowPrev && emaFastCur > emaSlowCur) || (emaFastCur > emaSlowCur && curBar.close > lastBar.high && curBar.close > emaFastCur)) {
                 signal = 'BUY';
                 slPrice = curPrice - (atr * slMult);
                 tpPrice = curPrice + (atr * tpMult);
-            } else if (emaFastPrev >= emaSlowPrev && emaFastCur < emaSlowCur) {
+            } else if ((emaFastPrev >= emaSlowPrev && emaFastCur < emaSlowCur) || (emaFastCur < emaSlowCur && curBar.close < lastBar.low && curBar.close < emaFastCur)) {
                 signal = 'SELL';
                 slPrice = curPrice + (atr * slMult);
                 tpPrice = curPrice - (atr * tpMult);
@@ -1943,11 +2809,11 @@ class MT5VirtualEmulator {
             const slPct = (bot.params.slPct || 2.0) / 100;
             const tpPct = (bot.params.tpPct || 4.5) / 100;
 
-            if (curBar.close > lastBar.high && curBar.close > ema) {
+            if ((curBar.close > lastBar.high || (curBar.high >= lastBar.high && curBar.close > lastBar.close)) && curBar.close > ema) {
                 signal = 'BUY';
                 slPrice = curPrice * (1 - slPct);
                 tpPrice = curPrice * (1 + tpPct);
-            } else if (curBar.close < lastBar.low && curBar.close < ema) {
+            } else if ((curBar.close < lastBar.low || (curBar.low <= lastBar.low && curBar.close < lastBar.close)) && curBar.close < ema) {
                 signal = 'SELL';
                 slPrice = curPrice * (1 + slPct);
                 tpPrice = curPrice * (1 - tpPct);
@@ -1958,15 +2824,18 @@ class MT5VirtualEmulator {
         else {
             const atr = this.calcularATR(candles, 14);
             const period = bot.params.donchianPeriod || bot.params.period || 20;
-            const lookback = candles.slice(-period - 2, -2);
-            if (lookback.length >= period) {
+            const lookback = candles.slice(-period - 1, -1);
+            const fastLookback = candles.slice(-8, -1);
+            if (lookback.length >= Math.min(period, 10) && fastLookback.length >= 5) {
                 const maxHigh = Math.max(...lookback.map(c => c.high));
                 const minLow = Math.min(...lookback.map(c => c.low));
-                if (curBar.close > maxHigh) {
+                const fastH = Math.max(...fastLookback.map(c => c.high));
+                const fastL = Math.min(...fastLookback.map(c => c.low));
+                if (curBar.close > maxHigh || (curBar.close >= fastH && curBar.close > lastBar.close)) {
                     signal = 'BUY';
                     slPrice = curPrice - (atr * 1.5);
                     tpPrice = curPrice + (atr * 3.0);
-                } else if (curBar.close < minLow) {
+                } else if (curBar.close < minLow || (curBar.close <= fastL && curBar.close < lastBar.close)) {
                     signal = 'SELL';
                     slPrice = curPrice + (atr * 1.5);
                     tpPrice = curPrice - (atr * 3.0);
@@ -1974,10 +2843,16 @@ class MT5VirtualEmulator {
             }
         }
 
-        // Si hay señal válida, ejecutar OrderSend virtual de MT5
+        // Si hay señal válida, ejecutar OrderSend virtual de MT5 respetando el filtro de vela, velas reales y cooldown
         if (signal) {
-            const lots = this.calcularLotajeSeguro(curPrice, slPrice);
-            this.orderSend(this.symbol, signal, lots, curPrice, slPrice, tpPrice, `[${bot.name || bot.id}] Signal`);
+            if (candles._isSyntheticFallback) {
+                this._avisarVelasSinteticas(this.symbol);
+                return;
+            }
+            if (this.puedeOperar(botMagic, this.symbol, curBar.time)) {
+                const lots = this.calcularLotajeSeguro(curPrice, slPrice);
+                this.orderSend(this.symbol, signal, lots, curPrice, slPrice, tpPrice, `[${bot.name || bot.id}] Signal`, botMagic, bot.name);
+            }
         }
     }
 
@@ -2002,6 +2877,9 @@ class MT5VirtualEmulator {
     }
 
     ejecutarOrdenManual(tipo) {
+        if (this.runnerMode === 'mt5_demo' || (this.modo247 && typeof fetch !== 'undefined')) {
+            return this.ejecutarOrdenManualEnSimbolo(this.symbol, tipo);
+        }
         if (this.account.status === 'VIOLATED') {
             alert("No es posible operar: La cuenta ha sido reprobada por exceder los límites de riesgo del Prop Firm.");
             return;
@@ -2058,12 +2936,13 @@ class MT5VirtualEmulator {
                 this.multiAssetCandles[sym] = candles;
             } else {
                 const last = candles[candles.length - 1];
-                const delta = (Math.random() - 0.49) * (last.close * 0.001);
-                const newPrice = last.close + delta;
-                const spec = this.symbolSpecs[sym] || { digits: 2 };
-                last.close = parseFloat(newPrice.toFixed(spec.digits));
-                last.high = Math.max(last.high, last.close);
-                last.low = Math.min(last.low, last.close);
+                const liveP = (window.QuantVisorLivePrices && window.QuantVisorLivePrices[sym]) || null;
+                if (liveP && liveP > 0) {
+                    const spec = this.symbolSpecs[sym] || { digits: 2 };
+                    last.close = parseFloat(liveP.toFixed(spec.digits));
+                    last.high = Math.max(last.high, last.close);
+                    last.low = Math.min(last.low, last.close);
+                }
             }
 
             const curBar = candles[candles.length - 1];
@@ -2072,12 +2951,22 @@ class MT5VirtualEmulator {
             const atr = this.calcularATR(candles, 14);
 
             const period = (bot && bot.params && bot.params.donchianPeriod) ? bot.params.donchianPeriod : 20;
-            const lookback = candles.slice(-period - 2, -2);
+            const lookback = candles.slice(-period - 1, -1);
             let signal = 'NEUTRAL';
             let slPrice = 0;
             let tpPrice = 0;
 
-            if (lookback.length >= period) {
+            if (bot && (bot.strategyType === 'quant_portfolio_v22' || bot.id === 'port_v22_2assets')) {
+                const patternsForSym = QUANT_PORTFOLIO_V22_PATTERNS.filter(p => p.symbol === sym);
+                for (const pat of patternsForSym) {
+                    const scaler = QUANT_PORTFOLIO_V22_SCALERS[sym];
+                    const matchRes = this.evaluarPatronQuantPortfolio(candles, pat, scaler);
+                    if (matchRes && matchRes.match) {
+                        signal = `${matchRes.direction} (P#${pat.id})`;
+                        break;
+                    }
+                }
+            } else if (lookback.length >= period) {
                 const maxHigh = Math.max(...lookback.map(c => c.high));
                 const minLow = Math.min(...lookback.map(c => c.low));
                 const slAtrMult = (bot && bot.params && bot.params.slAtrMult) || 1.5;
@@ -2108,12 +2997,16 @@ class MT5VirtualEmulator {
                 lastUpdate: Date.now()
             };
 
-            // Ejecutar orden si el bot está corriendo en local, no en 24/7 cloud (que lo corre el servidor)
-            if (this.isRunning && this.account.status === 'ACTIVE' && !this.modo247) {
-                if (openOrdersCount === 0 && this.openPositions.length < 5 && signal !== 'NEUTRAL') {
+            // Ejecutar orden si el bot genérico está corriendo en local sobre velas reales (no en 24/7 cloud ni velas sintéticas)
+            if (this.isRunning && this.account.status === 'ACTIVE' && !this.modo247 && this.runnerMode !== 'mt5_demo' && !candles._isSyntheticFallback && bot && bot.strategyType !== 'quant_portfolio_v22' && bot.strategyType !== 'quant_portfolio_h1') {
+                const botMagic = bot.magic || 8801;
+                const canTrade = this.puedeOperar(botMagic, sym, curBar.time);
+                if (canTrade && openOrdersCount === 0 && this.openPositions.length < 5 && signal !== 'NEUTRAL') {
                     const lots = this.calcularLotajeSeguroParaSimbolo(sym, curPrice, slPrice);
-                    this.orderSend(sym, signal, lots, curPrice, slPrice, tpPrice, `[MultiAsset ${sym}] Signal`);
+                    this.orderSend(sym, signal, lots, curPrice, slPrice, tpPrice, `[MultiAsset ${sym}] Signal`, botMagic, bot.name);
                 }
+            } else if (candles._isSyntheticFallback && this.isRunning && signal !== 'NEUTRAL') {
+                this._avisarVelasSinteticas(sym);
             }
         });
 
@@ -2127,6 +3020,39 @@ class MT5VirtualEmulator {
     }
 
     async ejecutarOrdenManualEnSimbolo(sym, tipo) {
+        if (this.runnerMode === 'mt5_demo' && typeof fetch !== 'undefined') {
+            if (this.realAccountBlocked) {
+                if (typeof alert !== 'undefined') alert('🔒 Bloqueado: MetaTrader 5 está en cuenta REAL. Cambia a cuenta DEMO.');
+                return;
+            }
+            try {
+                const lots = this.challengeConfig.riskMode === 'LOTS'
+                    ? Math.max(0.01, parseFloat(this.challengeConfig.riskValue) || 0.01)
+                    : 0.01;
+                const resp = await fetch(this.apiUrl('/api/mt5_live/manual_order'), {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        symbol: sym,
+                        type: tipo,
+                        lots: lots,
+                        magic: this.magicNumber || 8801,
+                        comment: 'QuantVisor Demo'
+                    })
+                });
+                const resData = await resp.json().catch(() => ({}));
+                if (resp.ok && resData.success) {
+                    this.logJournal(`[MT5 Demo Manual] Orden #${resData.ticket} ${tipo} ${lots} lotes en ${resData.symbol || sym}.`);
+                    await this.sincronizarMt5DemoEnVivo();
+                } else {
+                    if (typeof alert !== 'undefined') alert(`⚠️ MT5 Demo rechazó la orden: ${resData.message || resData.comment || resData.error || resp.status}`);
+                }
+            } catch (err) {
+                if (typeof alert !== 'undefined') alert(`Error comunicando con MT5 Demo Bridge: ${err.message}`);
+            }
+            return;
+        }
+
         if (this.account.status === 'VIOLATED') {
             if (typeof alert !== 'undefined') alert("No es posible operar: La cuenta ha sido reprobada por exceder los límites de riesgo del Prop Firm.");
             return;
@@ -2134,14 +3060,14 @@ class MT5VirtualEmulator {
 
         if (this.modo247 && typeof fetch !== 'undefined') {
             try {
-                const curPrice = this.assetMatrix[sym]?.price || (this.multiAssetCandles[sym]?.slice(-1)[0]?.close || 100);
+                const curPrice = this.assetMatrix[sym]?.price || (this.multiAssetCandles[sym]?.slice(-1)[0]?.close || (this.currentCandles?.slice(-1)[0]?.close || 100));
                 const atr = this.assetMatrix[sym]?.atr || 10;
                 const isBuy = tipo === 'BUY';
                 const sl = isBuy ? (curPrice - atr * 1.5) : (curPrice + atr * 1.5);
                 const tp = isBuy ? (curPrice + atr * 3.0) : (curPrice - atr * 3.0);
                 const lots = this.calcularLotajeSeguroParaSimbolo(sym, curPrice, sl);
 
-                const resp = await fetch('/api/mt5/manual_order', {
+                const resp = await fetch(this.apiUrl('/api/mt5/manual_order'), {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({
@@ -2190,7 +3116,7 @@ class MT5VirtualEmulator {
     // =========================================================================
     // MQL5 API VIRTUAL: OrderSend, PositionClose, OrderModify
     // =========================================================================
-    orderSend(symbol, type, lots, price, sl, tp, comment = '', magic = null, botName = null) {
+    orderSend(symbol, type, lots, price, sl, tp, comment = '', magic = null, botName = null, maxBars = 0) {
         const spec = this.symbolSpecs[symbol] || { contractSize: 1, pointVal: 1, spread: 1.0, digits: 2 };
         const isBuy = type === 'BUY';
         const spreadOffset = isBuy ? (spec.spread * 0.5) : (-spec.spread * 0.5);
@@ -2220,6 +3146,7 @@ class MT5VirtualEmulator {
         const position = {
             ticket: ticket,
             time: Math.floor(Date.now() / 1000),
+            openCandleTime: Math.floor(Date.now() / 1000),
             symbol: symbol,
             type: type,
             lots: lots,
@@ -2232,12 +3159,20 @@ class MT5VirtualEmulator {
             swap: 0,
             comment: comment,
             magic: effectiveMagic,
-            botName: effectiveBotName
+            botName: effectiveBotName,
+            maxBars: maxBars || 0
         };
 
         this.openPositions.push(position);
         this.account.margin += requiredMargin;
         this.account.freeMargin = this.account.equity - this.account.margin;
+
+        // Registrar tiempo de barra para evitar re-entradas en la misma vela (1 operación por barra)
+        const symCandles = this.multiAssetCandles[symbol] || (this.symbol === symbol ? this.currentCandles : null);
+        const lastCandle = (symCandles && symCandles.length > 0) ? symCandles[symCandles.length - 1] : null;
+        if (lastCandle && lastCandle.time) {
+            this.registrarOperacion(effectiveMagic, symbol, lastCandle.time);
+        }
 
         this.logJournal(`[OrderSend SUCCESS] Ticket #${ticket} [Magic #${effectiveMagic} | ${effectiveBotName}] ${type} ${lots.toFixed(2)} lots ${symbol} @ ${execPrice.toFixed(spec.digits)} | SL: ${position.sl} TP: ${position.tp}`);
         
@@ -2247,6 +3182,29 @@ class MT5VirtualEmulator {
     }
 
     cerrarPosicion(ticket, closePrice, exitReason = 'Manual') {
+        if (this.runnerMode === 'mt5_demo' && typeof fetch !== 'undefined') {
+            if (this.realAccountBlocked) {
+                if (typeof alert !== 'undefined') alert('🔒 Bloqueado: MetaTrader 5 está conectado a una cuenta REAL.');
+                return false;
+            }
+            fetch(this.apiUrl('/api/mt5_live/close_position'), {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ ticket: Number(ticket) })
+            }).then(async (resp) => {
+                const res = await resp.json().catch(() => ({}));
+                if (resp.ok && res.success) {
+                    this.logJournal(`[MT5 Demo Close] Ticket #${ticket} cerrado correctamente.`);
+                } else {
+                    this.logJournal(`[MT5 Demo Close Error] Ticket #${ticket}: ${res.message || res.comment || res.error || resp.status}`);
+                }
+                this.sincronizarMt5DemoEnVivo();
+            }).catch((err) => {
+                this.logJournal(`[MT5 Demo Close Error] Ticket #${ticket}: ${err.message}`);
+            });
+            return true;
+        }
+
         const idx = this.openPositions.findIndex(p => p.ticket === ticket);
         if (idx === -1) return false;
 
@@ -2276,6 +3234,13 @@ class MT5VirtualEmulator {
         this.closedPositions.unshift(closedRecord);
         this.openPositions.splice(idx, 1);
 
+        // Activar Cooldown tras cierre para enfriar el activo y evitar sobre-operativa inmediata
+        if (!this.tradeCooldowns) this.tradeCooldowns = {};
+        const tradeKey = `${pos.magic}_${pos.symbol}`;
+        const isSL = exitReason && (exitReason.includes('Stop Loss') || exitReason.includes('SL'));
+        // 90s tras Stop Loss (enfriamiento anti-venganza), 30s tras Take Profit / Cierre regular
+        this.tradeCooldowns[tradeKey] = Date.now() + (isSL ? 90000 : 30000);
+
         // Liberar margen y actualizar balance
         const freedMargin = (pos.lots * spec.contractSize * pos.openPrice) / this.challengeConfig.leverage;
         this.account.balance += netProfit;
@@ -2292,19 +3257,62 @@ class MT5VirtualEmulator {
         if (this.equityHistory.length > 1000) this.equityHistory.shift();
         this.guardarEstadoPersistente();
 
-        this.logJournal(`[OrderClose] Ticket #${ticket} cerrado a ${finalPrice.toFixed(spec.digits)} | PnL: ${netProfit >= 0 ? '+' : ''}$${netProfit.toFixed(2)} [${exitReason}]`);
+        this.logJournal(`[OrderClose] Ticket #${ticket} cerrado a ${finalPrice.toFixed(this.getPriceDigits(pos.symbol))} | PnL: ${netProfit >= 0 ? '+' : ''}$${netProfit.toFixed(2)} [${exitReason}]`);
 
         this.actualizarLineasPosiciones();
         this.actualizarUI();
+
+        if (this.modo247 && typeof fetch !== 'undefined') {
+            fetch(this.apiUrl('/api/mt5/close_order'), {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ ticket: Number(ticket) })
+            }).then(() => {
+                this.sincronizarConServidor();
+            }).catch(() => {});
+        }
         return true;
     }
 
     cerrarTodasLasPosiciones(motivo = 'Pánico') {
+        if (this.runnerMode === 'mt5_demo' && typeof fetch !== 'undefined') {
+            if (this.realAccountBlocked) {
+                if (typeof alert !== 'undefined') alert('🔒 Bloqueado: MetaTrader 5 está conectado a una cuenta REAL.');
+                return;
+            }
+            fetch(this.apiUrl('/api/mt5_live/panic_close'), {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ reason: motivo })
+            }).then(async (resp) => {
+                const res = await resp.json().catch(() => ({}));
+                this.logJournal(`[MT5 Demo Panic] Cierre masivo ejecutado: ${res.closed || 0} cerradas, ${res.failed || 0} fallidas.`);
+                this.sincronizarMt5DemoEnVivo();
+            }).catch((err) => {
+                this.logJournal(`[MT5 Demo Panic Error] ${err.message}`);
+            });
+            return;
+        }
+
         const copy = [...this.openPositions];
+        const prevModo = this.modo247;
+        // Evitar N llamadas individuales cuando 24/7 Cloud está activo; se envía un único PANIC atómico
+        if (prevModo) this.modo247 = false;
         copy.forEach(pos => {
             this.cerrarPosicion(pos.ticket, pos.currentPrice, motivo);
         });
+        if (prevModo) this.modo247 = true;
+
         this.logJournal(`[PanicClose] Todas las posiciones han sido cerradas. Motivo: ${motivo}`);
+        if (this.modo247 && typeof fetch !== 'undefined') {
+            fetch(this.apiUrl('/api/mt5/daemon_control'), {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ action: 'PANIC' })
+            }).then(() => {
+                this.sincronizarConServidor();
+            }).catch(() => {});
+        }
     }
 
     actualizarLineasPosiciones() {
@@ -2316,8 +3324,10 @@ class MT5VirtualEmulator {
         });
         this.priceLines = [];
 
-        // Dibujar líneas para cada posición abierta
-        this.openPositions.forEach(pos => {
+        // Dibujar líneas para cada posición abierta del símbolo activo
+        this.openPositions
+            .filter(pos => !pos.symbol || pos.symbol === this.symbol)
+            .forEach(pos => {
             const isBuy = pos.type === 'BUY';
             const color = isBuy ? '#089981' : '#f23645';
 
@@ -2468,6 +3478,16 @@ class MT5VirtualEmulator {
         this.actualizarLineasPosiciones();
         this.evaluarReglasPropFirm();
         this.actualizarUI();
+
+        if (this.runnerMode !== 'mt5_demo' && this.modo247 && typeof fetch !== 'undefined') {
+            fetch(this.apiUrl('/api/mt5/daemon_control'), {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ action: 'RESET', tier: monto })
+            }).then(() => {
+                this.sincronizarConServidor();
+            }).catch(() => {});
+        }
     }
 
     // =========================================================================
@@ -2487,22 +3507,27 @@ class MT5VirtualEmulator {
 
         if (this.dom.badgeStatus) {
             if (acc.status === 'ACTIVE') {
-                this.dom.badgeStatus.innerText = '🟢 ACTIVA (CUMPLIENDO REGLAS)';
+                this.dom.badgeStatus.innerText = '🟢 ACTIVA';
+                this.dom.badgeStatus.title = 'Cuenta activa cumpliendo reglas';
                 this.dom.badgeStatus.className = 'mt5-badge-status status-active';
             } else if (acc.status === 'WARNING') {
-                this.dom.badgeStatus.innerText = '⚠️ ALERTA DE RIESGO';
+                this.dom.badgeStatus.innerText = '⚠️ ALERTA';
+                this.dom.badgeStatus.title = 'Alerta de riesgo en reglas de fondeo';
                 this.dom.badgeStatus.className = 'mt5-badge-status status-warning';
             } else if (acc.status === 'PASSED') {
-                this.dom.badgeStatus.innerText = '🏆 CHALLENGE APROBADO';
+                this.dom.badgeStatus.innerText = '🏆 APROBADA';
+                this.dom.badgeStatus.title = 'Challenge aprobado';
                 this.dom.badgeStatus.className = 'mt5-badge-status status-passed';
             } else if (acc.status === 'VIOLATED') {
-                this.dom.badgeStatus.innerText = '❌ CUENTA REPROBADA';
+                this.dom.badgeStatus.innerText = '❌ REPROBADA';
+                this.dom.badgeStatus.title = 'Regla violada - cuenta reprobada';
                 this.dom.badgeStatus.className = 'mt5-badge-status status-violated';
             }
         }
 
         this.renderizarTablaPosiciones();
         this.renderizarTablaHistorial();
+        this.renderizarFlotaBots();
         this.actualizarBadgeFlota();
         if (this.activeTab === 'mt5-tab-equity') {
             this.renderizarCurvaEquidad();
@@ -2510,8 +3535,6 @@ class MT5VirtualEmulator {
             this.renderizarEstadisticas();
         } else if (this.activeTab === 'mt5-tab-matrix') {
             this.renderizarMatrizMultiActivo();
-        } else if (this.activeTab === 'mt5-tab-fleet') {
-            this.renderizarFlotaBots();
         }
     }
 
@@ -2684,7 +3707,7 @@ class MT5VirtualEmulator {
         if (this.openPositions.length === 0) {
             this.dom.tablePositions.innerHTML = `
                 <tr><td colspan="13" style="text-align:center; padding:24px; color:#787b86;">
-                    Sin órdenes abiertas en el mercado. ${this.isRunning ? 'Bot en espera de señal...' : 'Pulse "▶ Iniciar Bot en Vivo" para comenzar.'}
+                    Sin órdenes abiertas en el mercado. ${this.runnerMode === 'mt5_demo' ? 'Esperando operaciones de tus bots en MetaTrader 5 Demo...' : (this.isRunning ? 'Bot en espera de señal...' : 'Pulse "Iniciar Bot en Vivo" para comenzar.')}
                 </td></tr>
             `;
             return;
@@ -2693,22 +3716,23 @@ class MT5VirtualEmulator {
         this.dom.tablePositions.innerHTML = this.openPositions.map(p => {
             const isBuy = p.type === 'BUY';
             const pnlCls = p.profit >= 0 ? 'pnl-pos' : 'pnl-neg';
+            const digits = this.getPriceDigits(p.symbol);
             const botLabel = p.botName ? `<span style="font-weight:bold; color:#5b8cff;">${p.botName}</span><br><span style="font-size:10px; color:#787b86;">Magic: #${p.magic || '--'}</span>` : `<span style="color:#787b86;">Magic #${p.magic || '--'}</span>`;
             return `
-                <tr>
-                    <td style="font-family:monospace; font-weight:bold;">#${p.ticket}</td>
-                    <td style="color:#787b86;">${new Date(p.time * 1000).toLocaleTimeString()}</td>
-                    <td style="font-size:11px; line-height:1.2;">${botLabel}</td>
-                    <td><span class="mt5-tag ${isBuy ? 'buy' : 'sell'}">${p.type}</span></td>
-                    <td style="font-weight:bold;">${p.lots.toFixed(2)}</td>
-                    <td style="font-weight:bold;">${p.symbol}</td>
-                    <td>${p.openPrice.toFixed(2)}</td>
-                    <td style="color:#f23645;">${p.sl > 0 ? p.sl.toFixed(2) : '--'}</td>
-                    <td style="color:#089981;">${p.tp > 0 ? p.tp.toFixed(2) : '--'}</td>
-                    <td>${p.currentPrice.toFixed(2)}</td>
-                    <td style="color:#787b86;">-$${p.commission.toFixed(2)}</td>
-                    <td class="${pnlCls}" style="font-weight:bold;">${p.profit >= 0 ? '+' : ''}$${p.profit.toFixed(2)}</td>
-                    <td>
+                <tr ondblclick="window.MT5Emulator.abrirGraficoEnVivoBotPorMagic(${p.magic || 8801}, '${p.symbol}')" style="cursor:pointer;" title="Doble clic para abrir Gráfico en Vivo de esta operación">
+                    <td data-label="Ticket" style="font-family:monospace; font-weight:bold;">#${p.ticket}</td>
+                    <td data-label="Hora" style="color:#787b86;">${new Date(p.time * 1000).toLocaleTimeString()}</td>
+                    <td data-label="Bot / Magic" style="font-size:11px; line-height:1.2;">${botLabel}</td>
+                    <td data-label="Tipo"><span class="mt5-tag ${isBuy ? 'buy' : 'sell'}">${p.type}</span></td>
+                    <td data-label="Lotes" style="font-weight:bold;">${p.lots.toFixed(2)}</td>
+                    <td data-label="Símbolo" style="font-weight:bold;">${p.symbol}</td>
+                    <td data-label="Apertura">${Number(p.openPrice || 0).toFixed(digits)}</td>
+                    <td data-label="S / L" style="color:#f23645;">${p.sl > 0 ? Number(p.sl).toFixed(digits) : '--'}</td>
+                    <td data-label="T / P" style="color:#089981;">${p.tp > 0 ? Number(p.tp).toFixed(digits) : '--'}</td>
+                    <td data-label="Actual">${Number(p.currentPrice || 0).toFixed(digits)}</td>
+                    <td data-label="Comisión" style="color:#787b86;">-$${Math.abs(p.commission || 0).toFixed(2)}</td>
+                    <td data-label="PnL" class="${pnlCls}" style="font-weight:bold;">${p.profit >= 0 ? '+' : ''}$${p.profit.toFixed(2)}</td>
+                    <td data-label="Acción">
                         <button class="mt5-btn-close" onclick="window.MT5Emulator.cerrarPosicion(${p.ticket}, null, 'Cierre Manual')">Cerrar</button>
                     </td>
                 </tr>
@@ -2730,20 +3754,21 @@ class MT5VirtualEmulator {
         this.dom.tableHistory.innerHTML = this.closedPositions.map(p => {
             const isBuy = p.type === 'BUY';
             const pnlCls = p.profit >= 0 ? 'pnl-pos' : 'pnl-neg';
+            const digits = this.getPriceDigits(p.symbol);
             const botLabel = p.botName ? `<span style="font-weight:bold; color:#5b8cff;">${p.botName}</span><br><span style="font-size:10px; color:#787b86;">Magic: #${p.magic || '--'}</span>` : `<span style="color:#787b86;">Magic #${p.magic || '--'}</span>`;
             return `
                 <tr>
-                    <td style="font-family:monospace;">#${p.ticket}</td>
-                    <td style="color:#787b86;">${new Date(p.closeTime * 1000).toLocaleTimeString()}</td>
-                    <td style="font-size:11px; line-height:1.2;">${botLabel}</td>
-                    <td><span class="mt5-tag ${isBuy ? 'buy' : 'sell'}">${p.type}</span></td>
-                    <td>${p.lots.toFixed(2)}</td>
-                    <td>${p.symbol}</td>
-                    <td>${p.openPrice.toFixed(2)}</td>
-                    <td>${p.closePrice.toFixed(2)}</td>
-                    <td style="color:#787b86;">-$${p.commission.toFixed(2)}</td>
-                    <td class="${pnlCls}" style="font-weight:bold;">${p.profit >= 0 ? '+' : ''}$${p.profit.toFixed(2)}</td>
-                    <td style="color:#787b86; font-size:10px;">${p.reason}</td>
+                    <td data-label="Ticket" style="font-family:monospace;">#${p.ticket}</td>
+                    <td data-label="Cierre" style="color:#787b86;">${new Date(p.closeTime * 1000).toLocaleTimeString()}</td>
+                    <td data-label="Bot / Magic" style="font-size:11px; line-height:1.2;">${botLabel}</td>
+                    <td data-label="Tipo"><span class="mt5-tag ${isBuy ? 'buy' : 'sell'}">${p.type}</span></td>
+                    <td data-label="Lotes">${p.lots.toFixed(2)}</td>
+                    <td data-label="Símbolo">${p.symbol}</td>
+                    <td data-label="Entrada">${Number(p.openPrice || 0).toFixed(digits)}</td>
+                    <td data-label="Salida">${Number(p.closePrice || 0).toFixed(digits)}</td>
+                    <td data-label="Comisión" style="color:#787b86;">-$${Math.abs(p.commission || 0).toFixed(2)}</td>
+                    <td data-label="PnL Neto" class="${pnlCls}" style="font-weight:bold;">${p.profit >= 0 ? '+' : ''}$${p.profit.toFixed(2)}</td>
+                    <td data-label="Motivo" style="color:#787b86; font-size:10px;">${p.reason}</td>
                 </tr>
             `;
         }).join('');
@@ -2836,18 +3861,51 @@ class MT5VirtualEmulator {
     renderizarFlotaBots() {
         if (!this.dom.tableFleetBody) return;
         this.actualizarBadgeFlota();
+
+        if (this.runnerMode === 'mt5_demo') {
+            const demoFleet = Array.isArray(this.mt5DemoFleet) ? this.mt5DemoFleet : [];
+            if (demoFleet.length === 0) {
+                this.dom.tableFleetBody.innerHTML = `<tr><td colspan="10" style="text-align:center; padding:24px; color:#787b86;">🏛️ Sin operaciones registradas todavía en MT5 Demo. Inicia tus EAs en terminal64.exe (cuenta Demo) para verlos agrupados aquí por Magic Number.</td></tr>`;
+                return;
+            }
+            if (this.dom.fleetCount) {
+                this.dom.fleetCount.innerText = `${demoFleet.length} EAs / Magic en MT5 Demo`;
+            }
+            this.dom.tableFleetBody.innerHTML = demoFleet.map(item => {
+                const symBadges = (item.symbols || []).map(s => `<span class="mt5-tag" style="background:rgba(41,98,255,0.15); color:#5b8cff; font-size:10px; margin-right:2px;">${s}</span>`).join(' ');
+                const pnlCls = item.floatingPnL > 0 ? 'pnl-pos' : (item.floatingPnL < 0 ? 'pnl-neg' : '');
+                const realCls = item.realizedPnL > 0 ? 'pnl-pos' : (item.realizedPnL < 0 ? 'pnl-neg' : '');
+                return `
+                    <tr>
+                        <td data-label="Estado"><span class="mt5-tag buy">🏛️ MT5 DEMO</span></td>
+                        <td data-label="Bot / Estrategia"><div style="font-weight:bold; color:#fff;">${item.botName}</div></td>
+                        <td data-label="Magic #" style="font-family:monospace; font-weight:bold; color:#5b8cff;">#${item.magic}</td>
+                        <td data-label="Activos">${symBadges || '--'}</td>
+                        <td data-label="Capital">Cuenta Demo</td>
+                        <td data-label="Lotes">${Number(item.totalLots || 0).toFixed(2)} Lt</td>
+                        <td data-label="Órdenes">${item.openOrders || 0}</td>
+                        <td data-label="PnL Flotante" class="${pnlCls}" style="font-weight:bold;">${item.floatingPnL >= 0 ? '+' : ''}$${Number(item.floatingPnL || 0).toFixed(2)}</td>
+                        <td data-label="Historial">Trades: <strong>${item.closedTrades || 0}</strong> | WR: <strong>${Number(item.winRate || 0).toFixed(1)}%</strong> | <span class="${realCls}"><strong>${item.realizedPnL >= 0 ? '+' : ''}$${Number(item.realizedPnL || 0).toFixed(2)}</strong></span></td>
+                        <td data-label="Control">En ejecución en MT5 PC</td>
+                    </tr>
+                `;
+            }).join('');
+            return;
+        }
+
         const bots = Object.values(this.botsCatalog);
 
         if (bots.length === 0) {
-            this.dom.tableFleetBody.innerHTML = `<tr><td colspan="9" style="text-align:center; padding:24px; color:#787b86;">No hay bots registrados en la flota.</td></tr>`;
+            this.dom.tableFleetBody.innerHTML = `<tr><td colspan="10" style="text-align:center; padding:24px; color:#787b86;">No hay bots registrados en la flota.</td></tr>`;
             return;
         }
 
         this.dom.tableFleetBody.innerHTML = bots.map(bot => {
             const isEnabled = bot.enabled !== false;
             const magic = bot.magic || 8801;
-            const openOrders = this.openPositions.filter(p => p.magic === magic);
-            const closedOrders = this.closedPositions.filter(p => p.magic === magic);
+            const isBotMagic = (m) => bot.id === 'port_v22_2assets' ? (m >= 920000 && m <= 920003) : (m === magic);
+            const openOrders = this.openPositions.filter(p => isBotMagic(p.magic));
+            const closedOrders = this.closedPositions.filter(p => isBotMagic(p.magic));
             
             const openCount = openOrders.length;
             const floatingPnL = openOrders.reduce((acc, p) => acc + (p.profit || 0), 0);
@@ -2871,22 +3929,31 @@ class MT5VirtualEmulator {
 
             const riskMode = bot.riskMode || 'LOTS';
             const riskValue = bot.riskValue !== undefined ? bot.riskValue : (riskMode === 'LOTS' ? 0.10 : 1.0);
+            const allocatedCap = bot.allocatedCapital !== undefined ? bot.allocatedCapital : 25000;
 
             const statusBadge = isEnabled
-                ? `<span class="mt5-tag buy" style="cursor:pointer;" onclick="window.MT5Emulator.toggleBotEnFlota('${bot.id}', false)">🟢 ON</span>`
-                : `<span class="mt5-tag" style="background:#2a2e39; color:#787b86; cursor:pointer;" onclick="window.MT5Emulator.toggleBotEnFlota('${bot.id}', true)">⏸ OFF</span>`;
+                ? `<span class="mt5-tag buy" style="cursor:pointer;" onclick="event.stopPropagation(); window.MT5Emulator.toggleBotEnFlota('${bot.id}', false)">🟢 ON</span>`
+                : `<span class="mt5-tag" style="background:#2a2e39; color:#787b86; cursor:pointer;" onclick="event.stopPropagation(); window.MT5Emulator.toggleBotEnFlota('${bot.id}', true)">⏸ OFF</span>`;
 
             return `
-                <tr style="background: ${isEnabled ? 'transparent' : 'rgba(255,255,255,0.01)'}; opacity: ${isEnabled ? '1' : '0.75'};">
-                    <td>${statusBadge}</td>
-                    <td>
+                <tr ondblclick="window.MT5Emulator.abrirGraficoEnVivoBot('${bot.id}')" title="Doble clic para abrir Gráfico en Vivo de esta estrategia" style="cursor:pointer; background: ${isEnabled ? 'transparent' : 'rgba(255,255,255,0.01)'}; opacity: ${isEnabled ? '1' : '0.75'};">
+                    <td data-label="Estado">${statusBadge}</td>
+                    <td data-label="Bot / Estrategia">
                         <div style="font-weight:bold; color:#fff;">${bot.name}</div>
                         <div style="font-size:11px; color:#787b86;">${bot.description ? bot.description.slice(0, 75) + '...' : (bot.strategyType || 'MQL5 EA')}</div>
                     </td>
-                    <td style="font-family:monospace; font-weight:bold; color:#5b8cff;">#${magic}</td>
-                    <td>${symBadges}</td>
-                    <td>
-                        <div style="display:flex; align-items:center; gap:4px;">
+                    <td data-label="Magic #" style="font-family:monospace; font-weight:bold; color:#5b8cff;">#${magic}</td>
+                    <td data-label="Activos">${symBadges}</td>
+                    <td data-label="Capital">
+                        <div style="display:flex; align-items:center; gap:2px;" onclick="event.stopPropagation()">
+                            <span style="color:#787b86; font-size:10px;">$</span>
+                            <input type="number" value="${allocatedCap}" step="1000" min="100"
+                                onchange="window.MT5Emulator.cambiarCapitalAsignadoBot('${bot.id}', this.value)"
+                                style="background:#131722; border:1px solid #2a2e39; color:#089981; font-weight:bold; font-size:11px; width:75px; padding:2px 4px; border-radius:3px; text-align:right;" title="Capital asignado a este bot">
+                        </div>
+                    </td>
+                    <td data-label="Riesgo">
+                        <div style="display:flex; align-items:center; gap:4px;" onclick="event.stopPropagation()">
                             <select onchange="window.MT5Emulator.cambiarModoRiesgoBot('${bot.id}', this.value)" style="background:#131722; border:1px solid #2a2e39; color:#fff; font-size:10px; padding:2px 4px; border-radius:3px;">
                                 <option value="LOTS" ${riskMode === 'LOTS' ? 'selected' : ''}>Lotes Fijos</option>
                                 <option value="PCT" ${riskMode === 'PCT' ? 'selected' : ''}>% Riesgo</option>
@@ -2897,24 +3964,28 @@ class MT5VirtualEmulator {
                             <span style="font-size:10px; color:#787b86;">${riskMode === 'LOTS' ? 'Lt' : '%'}</span>
                         </div>
                     </td>
-                    <td style="font-weight:bold; text-align:center;">
+                    <td data-label="Órdenes" style="font-weight:bold; text-align:center;">
                         ${openCount > 0 ? `<strong style="color:#3888ff;">${openCount}</strong>` : '<span style="color:#787b86;">0</span>'}
                     </td>
-                    <td class="${pnlCls}" style="font-weight:bold;">${pnlStr}</td>
-                    <td style="font-size:11px;">
+                    <td data-label="PnL Flotante" class="${pnlCls}" style="font-weight:bold;">${pnlStr}</td>
+                    <td data-label="Historial" style="font-size:11px;">
                         <span>Trades: <strong>${tradesCount}</strong></span> | 
                         <span>WR: <strong>${winRate}%</strong></span> | 
                         <span class="${netPnLCls}">PnL: <strong>${netPnLStr}</strong></span>
                     </td>
-                    <td>
-                        <div style="display:flex; gap:4px;">
+                    <td data-label="Acción">
+                        <div style="display:flex; gap:4px;" onclick="event.stopPropagation()">
                             <button class="mt5-btn-close" style="background:${isEnabled ? 'rgba(242,54,69,0.2)' : 'rgba(8,153,129,0.2)'}; color:${isEnabled ? '#f23645' : '#089981'}; border:1px solid ${isEnabled ? '#f23645' : '#089981'}; padding:3px 8px;"
                                 onclick="window.MT5Emulator.toggleBotEnFlota('${bot.id}', ${!isEnabled})">
                                 ${isEnabled ? 'Pausar' : 'Activar'}
                             </button>
                             <button class="mt5-btn-close" style="background:#1e222d; color:#5b8cff; border:1px solid #2a2e39; padding:3px 6px;"
-                                onclick="window.MT5Emulator.seleccionarBot('${bot.id}')" title="Seleccionar y ver en gráfico principal">
-                                Ver
+                                onclick="window.MT5Emulator.abrirGraficoEnVivoBot('${bot.id}')" title="Abrir gráfico en vivo de esta estrategia">
+                                📈 Gráfico
+                            </button>
+                            <button class="mt5-btn-close" style="background:rgba(242,54,69,0.15); color:#f23645; border:1px solid #f23645; padding:3px 6px;"
+                                onclick="window.MT5Emulator.eliminarBot('${bot.id}')" title="Eliminar bot de la flota">
+                                🗑️
                             </button>
                         </div>
                     </td>
@@ -2928,13 +3999,44 @@ class MT5VirtualEmulator {
         this.botsCatalog[botId].enabled = !!enable;
         this.guardarBotsCustom();
         this.actualizarBadgeFlota();
+
+        if (enable && !this.isRunning) {
+            if (this.account.status !== 'ACTIVE') {
+                this.reiniciarCuenta(this.challengeConfig.tier);
+            }
+            this.isRunning = true;
+            if (this.worker) {
+                this.worker.postMessage({ type: 'START', intervalMs: 2500 });
+            }
+            this.ensureLocalHeartbeat(true, 2500);
+        } else if (!enable) {
+            const hayActivos = Object.values(this.botsCatalog).some(b => b.enabled !== false);
+            if (!hayActivos) {
+                this.isRunning = false;
+                this.ensureLocalHeartbeat(false);
+                if (this.worker) this.worker.postMessage({ type: 'STOP' });
+            }
+        }
+
+        this.actualizarBotonEjecucion();
+        this.actualizarLeyendaOHLC();
+
         if (this.activeTab === 'mt5-tab-fleet') this.renderizarFlotaBots();
 
         this.logJournal(`[FleetToggle] Bot '${this.botsCatalog[botId].name}' ${enable ? 'ACTIVADO 🟢' : 'PAUSADO ⏸'}.`);
 
+        if (enable && this.isRunning) {
+            this.actualizarVelasFlotaBackground().then(() => {
+                if (this.isRunning && this.account.status === 'ACTIVE') {
+                    this.evaluarLogicaFlota();
+                }
+            }).catch(() => {});
+            this.evaluarLogicaFlota();
+        }
+
         if (typeof fetch !== 'undefined') {
             try {
-                await fetch('/api/mt5/fleet_toggle_bot', {
+                await fetch(this.apiUrl('/api/mt5/fleet_toggle_bot'), {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({
@@ -2949,6 +4051,9 @@ class MT5VirtualEmulator {
     }
 
     async iniciarTodaLaFlota() {
+        if (this.account.status !== 'ACTIVE') {
+            this.reiniciarCuenta(this.challengeConfig.tier);
+        }
         Object.values(this.botsCatalog).forEach(b => {
             b.enabled = true;
         });
@@ -2958,15 +4063,32 @@ class MT5VirtualEmulator {
         this.actualizarBadgeFlota();
         if (this.activeTab === 'mt5-tab-fleet') this.renderizarFlotaBots();
 
+        this.cargarVelasYActualizar();
+        this.actualizarVelasFlotaBackground().then(() => {
+            if (this.isRunning && this.account.status === 'ACTIVE') {
+                if (this.multiAsset) this.evaluarLogicaMultiActivo();
+                this.evaluarLogicaBot();
+                this.evaluarLogicaFlota();
+            }
+        }).catch(() => {});
+
+        if (this.multiAsset) {
+            this.evaluarLogicaMultiActivo();
+        }
+        this.evaluarLogicaBot();
+        this.evaluarLogicaFlota();
+
         if (this.worker) {
             this.worker.postMessage({ type: 'START', intervalMs: 2500 });
         }
+        this.ensureLocalHeartbeat(true, 2500);
 
         this.logJournal(`[FleetControl] Toda la flota (${Object.keys(this.botsCatalog).length} bots) ha sido iniciada.`);
+        this.actualizarUI();
 
         if (typeof fetch !== 'undefined') {
             try {
-                await fetch('/api/mt5/fleet_control', {
+                await fetch(this.apiUrl('/api/mt5/fleet_control'), {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({ action: 'START_ALL' })
@@ -2979,15 +4101,22 @@ class MT5VirtualEmulator {
         Object.values(this.botsCatalog).forEach(b => {
             b.enabled = false;
         });
+        this.isRunning = false;
+        this.actualizarBotonEjecucion();
+        if (!this.modo247 && this.worker) {
+            this.worker.postMessage({ type: 'STOP' });
+        }
+        this.ensureLocalHeartbeat(false);
         this.guardarBotsCustom();
         this.actualizarBadgeFlota();
         if (this.activeTab === 'mt5-tab-fleet') this.renderizarFlotaBots();
 
         this.logJournal(`[FleetControl] Toda la flota de bots ha sido pausada.`);
+        this.actualizarUI();
 
         if (typeof fetch !== 'undefined') {
             try {
-                await fetch('/api/mt5/fleet_control', {
+                await fetch(this.apiUrl('/api/mt5/fleet_control'), {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({ action: 'PAUSE_ALL' })
@@ -3009,7 +4138,7 @@ class MT5VirtualEmulator {
 
         if (typeof fetch !== 'undefined') {
             try {
-                await fetch('/api/mt5/fleet_toggle_bot', {
+                await fetch(this.apiUrl('/api/mt5/fleet_toggle_bot'), {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({
@@ -3032,7 +4161,7 @@ class MT5VirtualEmulator {
 
         if (typeof fetch !== 'undefined') {
             try {
-                await fetch('/api/mt5/fleet_toggle_bot', {
+                await fetch(this.apiUrl('/api/mt5/fleet_toggle_bot'), {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({
@@ -3043,6 +4172,328 @@ class MT5VirtualEmulator {
                     })
                 });
             } catch (e) {}
+        }
+    }
+
+    async cambiarCapitalAsignadoBot(botId, val) {
+        if (!this.botsCatalog[botId]) return;
+        const num = parseFloat(val);
+        if (isNaN(num) || num <= 0) return;
+        this.botsCatalog[botId].allocatedCapital = num;
+        this.guardarBotsCustom();
+        this.guardarEstadoPersistente();
+        this.actualizarBadgeFlota();
+        this.logJournal(`[CapitalAllocation] Capital asignado a '${this.botsCatalog[botId].name}': $${num.toLocaleString()} USD.`);
+        if (this.modalLiveBotId === botId && this.dom.modalBotLiveChartCapital) {
+            this.dom.modalBotLiveChartCapital.innerText = `Capital: $${num.toLocaleString()}`;
+        }
+    }
+
+    async eliminarBot(botId) {
+        const bot = this.botsCatalog[botId];
+        if (!bot) return;
+
+        const isBotMagic = (m) => bot.id === 'port_v22_2assets' ? (m >= 920000 && m <= 920003) : (m === (bot.magic || 8801));
+        const openOrders = this.openPositions.filter(p => isBotMagic(p.magic));
+        if (openOrders.length > 0) {
+            const ok = confirm(`El bot '${bot.name}' tiene ${openOrders.length} operación(es) abierta(s).\n¿Deseas cerrar las operaciones de mercado y eliminar la estrategia permanentemente?`);
+            if (!ok) return;
+            openOrders.forEach(pos => {
+                this.cerrarPosicion(pos.ticket, null, 'Eliminación manual de bot');
+            });
+        } else {
+            const ok = confirm(`¿Estás seguro de que deseas eliminar permanentemente la estrategia '${bot.name}' de la flota?`);
+            if (!ok) return;
+        }
+
+        // Si el modal de este bot está abierto, cerrarlo
+        if (this.modalLiveBotId === botId && this.dom.modalBotLiveChart) {
+            this.dom.modalBotLiveChart.style.display = 'none';
+        }
+
+        delete this.botsCatalog[botId];
+        this.guardarBotsCustom();
+        this.guardarEstadoPersistente();
+
+        const remainingBots = Object.keys(this.botsCatalog);
+        if (this.selectedBotId === botId && remainingBots.length > 0) {
+            this.seleccionarBot(remainingBots[0]);
+        }
+
+        this.poblarSelectores();
+        this.renderizarFlotaBots();
+        this.actualizarUI();
+        this.logJournal(`[BotDeleted] Estrategia '${bot.name}' (Magic #${bot.magic}) eliminada manualmente de la flota.`);
+
+        if (this.modo247 && typeof fetch !== 'undefined') {
+            try {
+                await fetch(this.apiUrl('/api/mt5/delete_bot'), {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ botId: botId, closePositions: true })
+                });
+            } catch (e) {}
+        }
+    }
+
+    abrirGraficoEnVivoBotPorMagic(magic, targetSymbol = null) {
+        const bot = Object.values(this.botsCatalog).find(b => {
+            if (b.id === 'port_v22_2assets') return magic >= 920000 && magic <= 920003;
+            return b.magic === magic;
+        });
+        if (bot) {
+            this.abrirGraficoEnVivoBot(bot.id, targetSymbol);
+        }
+    }
+
+    async abrirGraficoEnVivoBot(botId, targetSymbol = null) {
+        const bot = this.botsCatalog[botId];
+        if (!bot || !this.dom.modalBotLiveChart) return;
+
+        this.modalLiveBotId = botId;
+        const syms = Array.isArray(bot.symbols) && bot.symbols.length > 0 ? bot.symbols : [bot.symbol || 'BTC-USD'];
+        this.modalLiveSymbol = (targetSymbol && syms.includes(targetSymbol)) ? targetSymbol : syms[0];
+
+        // 1. Cabecera del modal
+        if (this.dom.modalBotLiveChartTitle) this.dom.modalBotLiveChartTitle.innerText = bot.name;
+        if (this.dom.modalBotLiveChartMagic) this.dom.modalBotLiveChartMagic.innerText = `Magic #${bot.magic || 8801}`;
+        if (this.dom.modalBotLiveChartCapital) this.dom.modalBotLiveChartCapital.innerText = `Capital: $${(bot.allocatedCapital || 25000).toLocaleString()}`;
+        if (this.dom.modalBotLiveChartStatus) {
+            const isRun = this.isRunning && (bot.enabled !== false);
+            this.dom.modalBotLiveChartStatus.className = `mt5-tag ${isRun ? 'buy' : ''}`;
+            this.dom.modalBotLiveChartStatus.innerText = isRun ? '🟢 LIVE' : '⏸ PAUSED';
+        }
+
+        // 2. Poblar selector de símbolos de la cesta del bot
+        if (this.dom.modalSymbolSelect) {
+            this.dom.modalSymbolSelect.innerHTML = syms.map(s => 
+                `<option value="${s}" ${s === this.modalLiveSymbol ? 'selected' : ''}>${s}</option>`
+            ).join('');
+        }
+
+        // 3. Mostrar modal
+        this.dom.modalBotLiveChart.style.display = 'flex';
+
+        // 4. Inicializar LightweightCharts en el modal si no existe
+        if (!this.modalChart && this.dom.modalChartContainer && window.LightweightCharts) {
+            const w = this.dom.modalChartContainer.clientWidth || 980;
+            const h = this.dom.modalChartContainer.clientHeight || 380;
+            this.modalChart = LightweightCharts.createChart(this.dom.modalChartContainer, {
+                width: w,
+                height: h,
+                layout: {
+                    background: { type: 'solid', color: '#131722' },
+                    textColor: '#d1d4dc',
+                    fontSize: 11,
+                    fontFamily: '-apple-system, BlinkMacSystemFont, "Trebuchet MS", Roboto, sans-serif'
+                },
+                grid: {
+                    vertLines: { color: '#1a1e29' },
+                    horzLines: { color: '#1a1e29' }
+                },
+                crosshair: { mode: LightweightCharts.CrosshairMode.Normal },
+                rightPriceScale: { borderColor: '#2a2e39', scaleMargins: { top: 0.1, bottom: 0.2 } },
+                timeScale: { borderColor: '#2a2e39', timeVisible: true, secondsVisible: false, rightOffset: 15 }
+            });
+
+            this.modalCandleSeries = this.modalChart.addCandlestickSeries({
+                upColor: '#089981',
+                downColor: '#f23645',
+                borderVisible: false,
+                wickUpColor: '#089981',
+                wickDownColor: '#f23645'
+            });
+
+            this.modalChart.subscribeCrosshairMove(param => {
+                this.actualizarLeyendaModalOHLC(param);
+            });
+        }
+
+        // 5. Cargar velas del símbolo seleccionado
+        await this.cargarVelasModal(this.modalLiveSymbol);
+
+        // 6. Actualizar órdenes, líneas y marcadores
+        this.actualizarGraficoEnVivoModal();
+
+        // 7. Auto-ajustar tras mostrar el modal
+        setTimeout(() => {
+            if (this.modalChart && this.dom.modalChartContainer) {
+                const cw = this.dom.modalChartContainer.clientWidth;
+                const ch = this.dom.modalChartContainer.clientHeight;
+                if (cw > 0 && ch > 0) this.modalChart.applyOptions({ width: cw, height: ch });
+                if (this.modalChart.timeScale()) this.modalChart.timeScale().fitContent();
+            }
+        }, 60);
+    }
+
+    async cargarVelasModal(sym) {
+        let candles = this.multiAssetCandles[sym] || (this.symbol === sym ? this.currentCandles : null);
+        if (!candles || candles.length < 30) {
+            const invoke = (window.__TAURI__ && window.__TAURI__.core) ? window.__TAURI__.core.invoke : (window.__TAURI__ ? window.__TAURI__.invoke : null);
+            if (invoke) {
+                try {
+                    const fetched = await invoke('cargar_historial', { simbolo: sym, intervalo: this.timeframe || '15m' });
+                    if (fetched && fetched.length > 0) candles = fetched;
+                } catch (e) {}
+            }
+            if (!candles || candles.length < 30) {
+                candles = typeof window.generarVelasSinteticasGenericas === 'function'
+                    ? window.generarVelasSinteticasGenericas(sym, 250)
+                    : this.generarVelasFallback(sym, 250);
+            }
+            this.multiAssetCandles[sym] = candles;
+        }
+
+        if (this.modalCandleSeries && candles && candles.length > 0) {
+            this.modalCandleSeries.setData(candles);
+            if (this.modalChart && this.modalChart.timeScale()) {
+                this.modalChart.timeScale().fitContent();
+            }
+        }
+    }
+
+    cambiarSimboloGraficoModal(sym) {
+        if (!sym) return;
+        this.modalLiveSymbol = sym;
+        this.cargarVelasModal(sym).then(() => {
+            this.actualizarGraficoEnVivoModal();
+        });
+    }
+
+    actualizarLeyendaModalOHLC(param) {
+        if (!this.dom.modalChartLegend) return;
+        const bot = this.botsCatalog[this.modalLiveBotId];
+        const botName = bot?.name || 'Bot MT5';
+        const curSym = this.modalLiveSymbol || 'SYM';
+
+        if (!param || !param.time || !param.seriesData) {
+            this.dom.modalChartLegend.innerHTML = `<span style="font-weight:bold; color:#fff;">${curSym}</span> <span style="color:#5b8cff;">[${botName}]</span> <span style="color:#089981;">● EN VIVO</span>`;
+            return;
+        }
+
+        const d = param.seriesData.get(this.modalCandleSeries);
+        if (d) {
+            const diff = d.close - d.open;
+            const color = diff >= 0 ? '#089981' : '#f23645';
+            this.dom.modalChartLegend.innerHTML = `<span style="font-weight:bold; color:#fff;">${curSym}</span> <span style="color:#5b8cff;">[${botName}]</span> O:<span style="color:${color};">${d.open.toFixed(2)}</span> H:<span style="color:${color};">${d.high.toFixed(2)}</span> L:<span style="color:${color};">${d.low.toFixed(2)}</span> C:<span style="color:${color};">${d.close.toFixed(2)}</span>`;
+        }
+    }
+
+    actualizarGraficoEnVivoModal() {
+        if (!this.modalLiveBotId || !this.dom.modalBotLiveChart || this.dom.modalBotLiveChart.style.display === 'none') return;
+        const bot = this.botsCatalog[this.modalLiveBotId];
+        if (!bot) return;
+
+        const isBotMagic = (m) => bot.id === 'port_v22_2assets' ? (m >= 920000 && m <= 920003) : (m === (bot.magic || 8801));
+        const botOpen = this.openPositions.filter(p => isBotMagic(p.magic));
+        const botClosed = this.closedPositions.filter(p => isBotMagic(p.magic));
+
+        const floatPnL = botOpen.reduce((acc, p) => acc + (p.profit || 0), 0);
+        if (this.dom.modalBotLiveChartPnL) {
+            this.dom.modalBotLiveChartPnL.innerText = `PnL: ${floatPnL >= 0 ? '+' : ''}$${floatPnL.toFixed(2)}`;
+            this.dom.modalBotLiveChartPnL.style.background = floatPnL >= 0 ? 'rgba(8,153,129,0.15)' : 'rgba(242,54,69,0.15)';
+            this.dom.modalBotLiveChartPnL.style.color = floatPnL >= 0 ? '#089981' : '#f23645';
+        }
+
+        if (this.dom.modalOrdersCount) this.dom.modalOrdersCount.innerText = botOpen.length;
+        if (this.dom.modalHistoryCount) this.dom.modalHistoryCount.innerText = botClosed.length;
+
+        // Actualizar líneas en el gráfico para el símbolo activo del modal
+        if (this.modalCandleSeries) {
+            // Limpiar líneas previas
+            this.modalPriceLines.forEach(l => {
+                try { this.modalCandleSeries.removePriceLine(l); } catch (e) {}
+            });
+            this.modalPriceLines = [];
+
+            botOpen.filter(p => p.symbol === this.modalLiveSymbol).forEach(pos => {
+                const isBuy = pos.type === 'BUY';
+                const entryLine = this.modalCandleSeries.createPriceLine({
+                    price: pos.openPrice,
+                    color: isBuy ? '#2962ff' : '#ff9800',
+                    lineWidth: 1,
+                    lineStyle: LightweightCharts.LineStyle.Solid,
+                    axisLabelVisible: true,
+                    title: `${pos.type} #${pos.ticket} (${pos.lots} lots)`
+                });
+                this.modalPriceLines.push(entryLine);
+
+                if (pos.sl > 0) {
+                    const slLine = this.modalCandleSeries.createPriceLine({
+                        price: pos.sl,
+                        color: '#f23645',
+                        lineWidth: 1,
+                        lineStyle: LightweightCharts.LineStyle.Dashed,
+                        axisLabelVisible: true,
+                        title: `SL #${pos.ticket}`
+                    });
+                    this.modalPriceLines.push(slLine);
+                }
+
+                if (pos.tp > 0) {
+                    const tpLine = this.modalCandleSeries.createPriceLine({
+                        price: pos.tp,
+                        color: '#089981',
+                        lineWidth: 1,
+                        lineStyle: LightweightCharts.LineStyle.Dashed,
+                        axisLabelVisible: true,
+                        title: `TP #${pos.ticket}`
+                    });
+                    this.modalPriceLines.push(tpLine);
+                }
+            });
+
+            // Actualizar Marcadores de Operaciones Ejecutadas (Historial)
+            const markers = [];
+            botClosed.filter(p => p.symbol === this.modalLiveSymbol && p.closeTime).forEach(p => {
+                markers.push({
+                    time: p.closeTime,
+                    position: p.profit >= 0 ? 'aboveBar' : 'belowBar',
+                    color: p.profit >= 0 ? '#089981' : '#f23645',
+                    shape: p.type === 'BUY' ? 'arrowUp' : 'arrowDown',
+                    text: `${p.type} ${p.profit >= 0 ? '+' : ''}$${p.profit.toFixed(1)}`
+                });
+            });
+            markers.sort((a, b) => a.time - b.time);
+            if (typeof this.modalCandleSeries.setMarkers === 'function') {
+                this.modalCandleSeries.setMarkers(markers);
+            }
+        }
+
+        // Renderizar tabla inferior de órdenes del bot
+        if (this.dom.modalTradesBody) {
+            const allBotTrades = [
+                ...botOpen.map(p => ({ ...p, status: 'OPEN', curOrExit: p.currentPrice, netProfit: p.profit })),
+                ...botClosed.map(p => ({ ...p, status: 'CLOSED', curOrExit: p.closePrice, netProfit: p.profit }))
+            ];
+
+            if (allBotTrades.length === 0) {
+                this.dom.modalTradesBody.innerHTML = `<tr><td colspan="10" style="text-align:center; padding:12px; color:#787b86;">Sin operaciones registradas para este bot.</td></tr>`;
+            } else {
+                this.dom.modalTradesBody.innerHTML = allBotTrades.map(p => {
+                    const isOpen = p.status === 'OPEN';
+                    const isBuy = p.type === 'BUY';
+                    const pnlCls = p.netProfit >= 0 ? 'pnl-pos' : 'pnl-neg';
+                    const statusTag = isOpen 
+                        ? `<span class="mt5-tag buy" style="font-size:9px;">ABIERTA</span>` 
+                        : `<span class="mt5-tag" style="background:#2a2e39; color:#787b86; font-size:9px;">CERRADA</span>`;
+
+                    return `
+                        <tr>
+                            <td style="font-family:monospace; font-weight:bold;">#${p.ticket}</td>
+                            <td>${statusTag}</td>
+                            <td><span class="mt5-tag ${isBuy ? 'buy' : 'sell'}">${p.type}</span></td>
+                            <td style="font-weight:bold;">${p.symbol}</td>
+                            <td>${p.lots.toFixed(2)}</td>
+                            <td>${p.openPrice.toFixed(2)}</td>
+                            <td style="color:#f23645;">${p.sl > 0 ? p.sl.toFixed(2) : '--'}</td>
+                            <td style="color:#089981;">${p.tp > 0 ? p.tp.toFixed(2) : '--'}</td>
+                            <td style="font-family:monospace;">${p.curOrExit ? p.curOrExit.toFixed(2) : '--'}</td>
+                            <td class="${pnlCls}" style="font-weight:bold;">${p.netProfit >= 0 ? '+' : ''}$${p.netProfit.toFixed(2)}</td>
+                        </tr>
+                    `;
+                }).join('');
+            }
         }
     }
 
@@ -3058,7 +4509,10 @@ class MT5VirtualEmulator {
 
         const symCount = (Array.isArray(bot.symbols) && bot.symbols.length > 0) ? bot.symbols.length : 1;
         const riskPct = (parseFloat(riskValue) || 1.0) / symCount;
-        const riskUSD = (riskPct / 100) * this.account.balance;
+        const botCapital = (bot.allocatedCapital && bot.allocatedCapital > 0)
+            ? bot.allocatedCapital
+            : (this.account.balance / Math.max(1, Object.keys(this.botsCatalog).length));
+        const riskUSD = (riskPct / 100) * botCapital;
         const slDist = Math.abs(entryPrice - slPrice);
         if (slDist <= 0) return 0.10;
 
@@ -3068,15 +4522,121 @@ class MT5VirtualEmulator {
     }
 
     evaluarLogicaFlota() {
-        if (!this.isRunning || this.account.status !== 'ACTIVE' || this.modo247) return;
+        if (!this.isRunning || this.account.status !== 'ACTIVE' || (this.modo247 && this.serverDisponible)) return;
 
         const activeBots = Object.values(this.botsCatalog).filter(b => b.enabled !== false);
         if (activeBots.length === 0) return;
 
         // Límite de órdenes concurrentes en cartera
-        if (this.openPositions.length >= 10) return;
+        if (this.openPositions.length >= 12) return;
 
         activeBots.forEach(bot => {
+            const stratType = bot.strategyType || bot.id || 'donchian_breakout';
+
+            // Portafolio Cuantitativo V22 (EURUSD + XAUUSD - 4 Patrones)
+            if (stratType === 'quant_portfolio_v22' || bot.id === 'port_v22_2assets') {
+                QUANT_PORTFOLIO_V22_PATTERNS.forEach((pattern, patIdx) => {
+                    const sym = pattern.symbol;
+                    if (this.openPositions.some(p => p.magic === pattern.magic)) return;
+                    const portOpen = this.openPositions.filter(p => p.magic >= 920000 && p.magic < 920004);
+                    if (portOpen.length >= (bot.params.maxConcurrent || 4)) return;
+
+                    let candles = this.multiAssetCandles[sym] || (this.symbol === sym ? this.currentCandles : null);
+                    if (!candles || candles.length < 35) {
+                        candles = this.generarVelasFallback(sym, 200);
+                        this.multiAssetCandles[sym] = candles;
+                    }
+
+                    const curBar = candles[candles.length - 1];
+                    if (!this.puedeOperar(pattern.magic, sym, curBar.time)) return;
+
+                    const scaler = QUANT_PORTFOLIO_V22_SCALERS[sym];
+                    const matchRes = this.evaluarPatronQuantPortfolio(candles, pattern, scaler);
+                    if (matchRes && matchRes.match) {
+                        if (candles._isSyntheticFallback) {
+                            this._avisarVelasSinteticas(sym);
+                            return;
+                        }
+                        const curPrice = candles[candles.length - 1].close;
+                        const isBuy = matchRes.direction === 'BUY';
+                        const slPrice = isBuy ? (curPrice - matchRes.atr * matchRes.slMult) : (curPrice + matchRes.atr * matchRes.slMult);
+                        const tpPrice = isBuy ? (curPrice + matchRes.atr * matchRes.tpMult) : (curPrice - matchRes.atr * matchRes.tpMult);
+                        const lots = this.calcularLotajeParaBotYPonderacion(bot, sym, curPrice, slPrice, pattern.weight);
+                        const comment = `P#${patIdx + 1} ID:${pattern.id} [${sym}]`;
+                        this.orderSend(sym, matchRes.direction, lots, curPrice, slPrice, tpPrice, comment, pattern.magic, bot.name, pattern.max_bars);
+                        this.logJournal(`[PORTFOLIO TRADE] ${matchRes.direction} ${pattern.symbol} P#${patIdx + 1} (Magic #${pattern.magic}) | Lotes: ${lots.toFixed(2)} | Dist: ${matchRes.distance.toFixed(4)} <= ${pattern.tolerance}`);
+                    }
+                });
+                return;
+            }
+
+            // Portafolio Multi-Estrategia H1 (XAUUSD + BTC-USD + ETH-USD + SOL-USD)
+            if (stratType === 'quant_portfolio_h1' || bot.id === 'port_v22_2s' || bot.id === 'port_v21_btc_quad') {
+                const symbols = (Array.isArray(bot.symbols) && bot.symbols.length > 0) ? bot.symbols : ['XAUUSD', 'BTC-USD'];
+                symbols.forEach(sym => {
+                    if (this.openPositions.some(p => p.symbol === sym && p.magic === bot.magic)) return;
+                    let candles = this.multiAssetCandles[sym] || (this.symbol === sym ? this.currentCandles : null);
+                    if (!candles || candles.length < 30) {
+                        candles = this.generarVelasFallback(sym, 200);
+                        this.multiAssetCandles[sym] = candles;
+                    }
+
+                    const curBar = candles[candles.length - 1];
+                    const signalBar = candles[candles.length - 2];
+                    const prevBar = candles[candles.length - 3];
+                    if (!signalBar || !prevBar) return;
+                    const curPrice = curBar.close;
+                    const closedCandles = candles.slice(0, -1);
+                    const atr = this.calcularATR(closedCandles, 14);
+                    let signal = null, slPrice = 0, tpPrice = 0;
+
+                    const lookback = candles.slice(-26, -2);
+                    if (lookback.length >= 24) {
+                        const maxH = Math.max(...lookback.map(c => c.high));
+                        const minL = Math.min(...lookback.map(c => c.low));
+
+                        if (sym === 'XAUUSD') {
+                            if (signalBar.high >= maxH && signalBar.close > prevBar.close) {
+                                signal = 'BUY';
+                                slPrice = curPrice - (atr * 1.5);
+                                tpPrice = curPrice + (atr * 3.0);
+                            } else if (signalBar.low <= minL && signalBar.close < prevBar.close) {
+                                signal = 'SELL';
+                                slPrice = curPrice + (atr * 1.5);
+                                tpPrice = curPrice - (atr * 3.0);
+                            }
+                        } else {
+                            const emaVal = this.calcularEMA(closedCandles, 50);
+                            if (signalBar.close > emaVal && signalBar.high >= maxH && signalBar.close > prevBar.close) {
+                                signal = 'BUY';
+                                slPrice = curPrice - (atr * 1.25);
+                                tpPrice = curPrice + (atr * 3.2);
+                            } else if (signalBar.close < emaVal && signalBar.low <= minL && signalBar.close < prevBar.close) {
+                                signal = 'SELL';
+                                slPrice = curPrice + (atr * 1.25);
+                                tpPrice = curPrice - (atr * 3.2);
+                            }
+                        }
+                    }
+
+                    if (signal) {
+                        if (candles._isSyntheticFallback) {
+                            this._avisarVelasSinteticas(sym);
+                            return;
+                        }
+                        const sigBarTime = signalBar.time;
+                        if (!this.puedeOperar(bot.magic, sym, sigBarTime)) return;
+                        const weight = 1 / Math.max(1, symbols.length);
+                        const lots = this.calcularLotajeParaBotYPonderacion(bot, sym, curPrice, slPrice, weight);
+                        const ticket = this.orderSend(sym, signal, lots, curPrice, slPrice, tpPrice, `[H1 Alpha] ${sym}`, bot.magic, bot.name, 24);
+                        if (ticket) {
+                            this.registrarOperacion(bot.magic, sym, sigBarTime);
+                        }
+                    }
+                });
+                return;
+            }
+
             const symbols = Array.isArray(bot.symbols) && bot.symbols.length > 0 ? bot.symbols : [bot.symbol || 'BTC-USD'];
             symbols.forEach(sym => {
                 // Verificar si ya tiene orden abierta en este activo para este bot
@@ -3085,14 +4645,18 @@ class MT5VirtualEmulator {
 
                 let candles = this.multiAssetCandles[sym] || (this.symbol === sym ? this.currentCandles : null);
                 if (!candles || candles.length < 25) {
-                    candles = this.generarVelasFallback(sym, 100);
+                    candles = this.generarVelasFallback(sym, 200);
                     this.multiAssetCandles[sym] = candles;
                 }
 
                 const curBar = candles[candles.length - 1];
-                const lastBar = candles[candles.length - 2];
+                const signalBar = candles[candles.length - 2];
+                const prevBar = candles[candles.length - 3];
+                if (!signalBar || !prevBar) return;
+                if (!this.puedeOperar(bot.magic, sym, signalBar.time)) return;
                 const curPrice = curBar.close;
-                const atr = this.calcularATR(candles, (bot.params && bot.params.atrPeriod) || 14);
+                const closedCandles = candles.slice(0, -1);
+                const atr = this.calcularATR(closedCandles, (bot.params && bot.params.atrPeriod) || 14);
 
                 let signal = null;
                 let slPrice = 0;
@@ -3103,17 +4667,17 @@ class MT5VirtualEmulator {
                 if (stratType === 'donchian_breakout' || stratType === 'multiasset_champion' || stratType === 'gold_rush' || stratType === 'eurusd_vcp') {
                     const period = (bot.params && bot.params.donchianPeriod) || 20;
                     const lookback = candles.slice(-period - 2, -2);
-                    if (lookback.length >= period) {
+                    if (lookback.length >= Math.min(period, 10)) {
                         const maxH = Math.max(...lookback.map(c => c.high));
                         const minL = Math.min(...lookback.map(c => c.low));
                         const slMult = (bot.params && bot.params.slAtrMult) || 1.5;
                         const tpMult = (bot.params && bot.params.tpAtrMult) || 3.0;
 
-                        if (curBar.high >= maxH && curBar.close > lastBar.close) {
+                        if (signalBar.high >= maxH && signalBar.close > prevBar.close) {
                             signal = 'BUY';
                             slPrice = curPrice - (atr * slMult);
                             tpPrice = curPrice + (atr * tpMult);
-                        } else if (curBar.low <= minL && curBar.close < lastBar.close) {
+                        } else if (signalBar.low <= minL && signalBar.close < prevBar.close) {
                             signal = 'SELL';
                             slPrice = curPrice + (atr * slMult);
                             tpPrice = curPrice - (atr * tpMult);
@@ -3121,20 +4685,20 @@ class MT5VirtualEmulator {
                     }
                 } else if (stratType === 'vcp_squeeze' || stratType === 'btc_vcp') {
                     const emaPeriod = (bot.params && bot.params.emaPeriod) || 200;
-                    const emaVal = this.calcularEMA(candles, emaPeriod);
+                    const emaVal = this.calcularEMA(closedCandles, Math.min(emaPeriod, closedCandles.length - 5));
                     const period = (bot.params && bot.params.donchianPeriod) || 20;
                     const lookback = candles.slice(-period - 2, -2);
-                    if (lookback.length >= period) {
+                    if (lookback.length >= Math.min(period, 10)) {
                         const maxH = Math.max(...lookback.map(c => c.high));
                         const minL = Math.min(...lookback.map(c => c.low));
                         const slMult = (bot.params && bot.params.slAtrMult) || 1.25;
                         const tpMult = (bot.params && bot.params.tpAtrMult) || 3.2;
 
-                        if (curPrice > emaVal && curBar.high >= maxH) {
+                        if (signalBar.close > emaVal && signalBar.high >= maxH && signalBar.close > prevBar.close) {
                             signal = 'BUY';
                             slPrice = curPrice - (atr * slMult);
                             tpPrice = curPrice + (atr * tpMult);
-                        } else if (curPrice < emaVal && curBar.low <= minL) {
+                        } else if (signalBar.close < emaVal && signalBar.low <= minL && signalBar.close < prevBar.close) {
                             signal = 'SELL';
                             slPrice = curPrice + (atr * slMult);
                             tpPrice = curPrice - (atr * tpMult);
@@ -3144,14 +4708,14 @@ class MT5VirtualEmulator {
                     const slPct = ((bot.params && bot.params.slPct) || 2.0) / 100;
                     const tpPct = ((bot.params && bot.params.tpPct) || 4.5) / 100;
                     const lookback = candles.slice(-22, -2);
-                    if (lookback.length >= 20) {
+                    if (lookback.length >= 10) {
                         const maxHigh = Math.max(...lookback.map(c => c.high));
                         const minLow = Math.min(...lookback.map(c => c.low));
-                        if (curBar.close > maxHigh && curBar.close > lastBar.close) {
+                        if (signalBar.close > maxHigh && signalBar.close > prevBar.close) {
                             signal = 'BUY';
                             slPrice = curPrice * (1 - slPct);
                             tpPrice = curPrice * (1 + tpPct);
-                        } else if (curBar.close < minLow && curBar.close < lastBar.close) {
+                        } else if (signalBar.close < minLow && signalBar.close < prevBar.close) {
                             signal = 'SELL';
                             slPrice = curPrice * (1 + slPct);
                             tpPrice = curPrice * (1 - tpPct);
@@ -3160,9 +4724,9 @@ class MT5VirtualEmulator {
                 } else if (stratType === 'ema_cross' || stratType === 'cruce_ema') {
                     const fast = (bot.params && bot.params.fastPeriod) || 20;
                     const slow = (bot.params && bot.params.slowPeriod) || 50;
-                    const emaFastCur = this.calcularEMA(candles, fast);
-                    const emaSlowCur = this.calcularEMA(candles, slow);
-                    const prevSlice = candles.slice(0, -1);
+                    const emaFastCur = this.calcularEMA(closedCandles, fast);
+                    const emaSlowCur = this.calcularEMA(closedCandles, slow);
+                    const prevSlice = closedCandles.slice(0, -1);
                     const emaFastPrev = this.calcularEMA(prevSlice, fast);
                     const emaSlowPrev = this.calcularEMA(prevSlice, slow);
                     const slMult = (bot.params && bot.params.slAtrMult) || 2.0;
@@ -3177,11 +4741,38 @@ class MT5VirtualEmulator {
                         slPrice = curPrice + (atr * slMult);
                         tpPrice = curPrice - (atr * tpMult);
                     }
+                } else if (stratType === 'rsi_reversion' || stratType === 'rsi') {
+                    const rsiPeriod = (bot.params && bot.params.rsiPeriod) || 14;
+                    const oversold = (bot.params && bot.params.oversold) || 30;
+                    const overbought = (bot.params && bot.params.overbought) || 70;
+                    const rsiPrev = this.calcularRSI(closedCandles.slice(0, -1), rsiPeriod);
+                    const rsiCur = this.calcularRSI(closedCandles, rsiPeriod);
+                    const slMult = (bot.params && bot.params.slAtrMult) || 1.5;
+                    const tpMult = (bot.params && bot.params.tpAtrMult) || 2.5;
+
+                    if (rsiPrev <= oversold && rsiCur > oversold) {
+                        signal = 'BUY';
+                        slPrice = curPrice - (atr * slMult);
+                        tpPrice = curPrice + (atr * tpMult);
+                    } else if (rsiPrev >= overbought && rsiCur < overbought) {
+                        signal = 'SELL';
+                        slPrice = curPrice + (atr * slMult);
+                        tpPrice = curPrice - (atr * tpMult);
+                    }
                 }
 
                 if (signal) {
-                    const lots = this.calcularLotajeParaBot(bot, sym, curPrice, slPrice);
-                    this.orderSend(sym, signal, lots, curPrice, slPrice, tpPrice, `[${bot.name}] Signal`, bot.magic, bot.name);
+                    if (candles._isSyntheticFallback) {
+                        this._avisarVelasSinteticas(sym);
+                        return;
+                    }
+                    if (this.puedeOperar(bot.magic, sym, signalBar.time)) {
+                        const lots = this.calcularLotajeParaBot(bot, sym, curPrice, slPrice);
+                        const ticket = this.orderSend(sym, signal, lots, curPrice, slPrice, tpPrice, `[${bot.name}] Signal`, bot.magic, bot.name);
+                        if (ticket) {
+                            this.registrarOperacion(bot.magic, sym, signalBar.time);
+                        }
+                    }
                 }
             });
         });
@@ -3228,6 +4819,266 @@ class MT5VirtualEmulator {
         return this.calcularEMA(candles, period);
     }
 
+    calcularRSI(candles, period = 14) {
+        if (!candles || candles.length < period + 1) return 50.0;
+        let avgGain = 0, avgLoss = 0;
+        for (let i = 1; i <= period; i++) {
+            const diff = candles[i].close - candles[i - 1].close;
+            if (diff >= 0) avgGain += diff;
+            else avgLoss += Math.abs(diff);
+        }
+        avgGain /= period;
+        avgLoss /= period;
+        for (let i = period + 1; i < candles.length; i++) {
+            const diff = candles[i].close - candles[i - 1].close;
+            avgGain = ((avgGain * (period - 1)) + (diff > 0 ? diff : 0)) / period;
+            avgLoss = ((avgLoss * (period - 1)) + (diff < 0 ? Math.abs(diff) : 0)) / period;
+        }
+        if (avgLoss <= 1e-12) return 100.0;
+        return 100.0 - (100.0 / (1.0 + (avgGain / avgLoss)));
+    }
+
+    calcularKaufmanER(candles, erPeriod = 20) {
+        if (!candles || candles.length < erPeriod + 1) return 0;
+        const closes = candles.slice(-erPeriod - 1).map(c => c.close);
+        const netChange = Math.abs(closes[closes.length - 1] - closes[0]);
+        let sumChanges = 0;
+        for (let i = 0; i < erPeriod; i++) {
+            sumChanges += Math.abs(closes[i + 1] - closes[i]);
+        }
+        return sumChanges > 0 ? (netChange / sumChanges) : 0;
+    }
+
+    evaluarPatronQuantPortfolio(candles, pattern, scaler) {
+        const w = pattern.window_size || 10;
+        if (!candles || candles.length < w + 22) return null;
+
+        // Filtro de régimen de Kaufman ER para patrones tipo 3 (Regime Trend)
+        if (pattern.pattern_type === 3 && pattern.regime_threshold) {
+            const er = this.calcularKaufmanER(candles.slice(0, -1), pattern.er_period || 20);
+            if (pattern.regime_code === 1 && er < pattern.regime_threshold) {
+                return null;
+            }
+        }
+
+        // 1. Extraer velas cerradas previas (1..w)
+        const closed = candles.slice(-w - 1, -1);
+        if (closed.length < w) return null;
+
+        const atr = this.calcularATR(candles.slice(0, -1), 14);
+        const lastClosed = closed[closed.length - 1];
+        const cSpread = Math.max(0, lastClosed.high - lastClosed.low);
+        const vSafe = (lastClosed.volume > 0) ? lastClosed.volume : 1;
+        const vsaVal = cSpread / vSafe;
+
+        const safeAtrStd = (!scaler || scaler.atr_std <= 1e-12) ? 1.0 : scaler.atr_std;
+        const safeVsaStd = (!scaler || scaler.vsa_std <= 1e-9) ? 1.0 : scaler.vsa_std;
+        let scaledAtr = scaler ? ((atr - scaler.atr_mean) / safeAtrStd) : 0;
+        let scaledVsa = (scaler && scaler.vsa_std > 1e-9 && lastClosed.volume > 0)
+            ? ((vsaVal - scaler.vsa_mean) / safeVsaStd)
+            : ((cSpread / Math.max(atr, 1e-8)) - 1.0);
+
+        scaledAtr = Math.max(-3.0, Math.min(3.0, scaledAtr));
+        scaledVsa = Math.max(-3.0, Math.min(3.0, scaledVsa));
+
+        // 2. Construir vector de características (42 dimensiones)
+        const vec = new Float64Array(42);
+        const volLookback = candles.slice(-w - 22, -1).map(c => c.volume || 1);
+
+        for (let i = 0; i < w; i++) {
+            const bar = closed[i];
+            const barAtr = Math.max(atr, 1e-8);
+
+            let bNorm = (bar.close - bar.open) / barAtr;
+            bNorm = Math.max(-3.0, Math.min(3.0, bNorm));
+            vec[i] = bNorm;
+
+            let uwNorm = (bar.high - Math.max(bar.open, bar.close)) / barAtr;
+            uwNorm = Math.max(0.0, Math.min(3.0, uwNorm));
+            vec[w + i] = uwNorm;
+
+            let lwNorm = (Math.min(bar.open, bar.close) - bar.low) / barAtr;
+            lwNorm = Math.max(0.0, Math.min(3.0, lwNorm));
+            vec[2 * w + i] = lwNorm;
+
+            const vEndIdx = volLookback.length - (w - i);
+            const vWindow = volLookback.slice(Math.max(0, vEndIdx - 20), vEndIdx);
+            let vMean = 1.0, vStd = 1.0;
+            if (vWindow.length > 0) {
+                const sum = vWindow.reduce((a, b) => a + b, 0);
+                vMean = sum / vWindow.length;
+                const variance = vWindow.reduce((a, b) => a + Math.pow(b - vMean, 2), 0) / Math.max(1, vWindow.length - 1);
+                vStd = Math.sqrt(variance);
+                if (vStd <= 1e-8) vStd = 1.0;
+            }
+            let vNorm = ((bar.volume || 1) - vMean) / vStd;
+            vNorm = Math.max(-3.0, Math.min(3.0, vNorm));
+            vec[3 * w + i] = vNorm;
+        }
+
+        vec[40] = scaledAtr;
+        vec[41] = scaledVsa;
+
+        // 3. Distancia Euclidiana contra el Centroide del patrón
+        const offset = pattern.centroid_offset;
+        let sqSum = 0;
+        for (let k = 0; k < 42; k++) {
+            const diff = vec[k] - QUANT_PORTFOLIO_V22_CENTROIDS[offset + k];
+            sqSum += diff * diff;
+        }
+        const distance = Math.sqrt(sqSum);
+
+        // 4. Evaluación estricta contra el radio de tolerancia auditado
+        if (distance <= pattern.tolerance) {
+            return {
+                match: true,
+                distance: distance,
+                direction: pattern.direction === 1 ? 'BUY' : 'SELL',
+                tpMult: pattern.tp_multiplier,
+                slMult: pattern.sl_multiplier,
+                maxBars: pattern.max_bars || 12,
+                atr: atr,
+                weight: pattern.weight || 0.25
+            };
+        }
+
+        return null;
+    }
+
+    calcularLotajeParaBotYPonderacion(bot, sym, entryPrice, slPrice, weight = 1.0) {
+        const spec = this.symbolSpecs[sym] || { contractSize: 1, pointVal: 1, digits: 2 };
+        const riskMode = bot.riskMode || this.challengeConfig.riskMode || 'LOTS';
+        const riskValue = bot.riskValue !== undefined ? bot.riskValue : (this.challengeConfig.riskValue || 0.10);
+
+        if (riskMode === 'LOTS') {
+            const baseLots = Math.max(0.01, parseFloat(riskValue) || 0.10);
+            const weightedLots = baseLots * weight;
+            return Math.max(0.01, Math.min(20.0, Math.round(weightedLots * 100) / 100));
+        }
+
+        // Modo Porcentaje (%)
+        const riskPct = (parseFloat(riskValue) || 1.5) * weight;
+        const botCapital = (bot.allocatedCapital && bot.allocatedCapital > 0)
+            ? bot.allocatedCapital
+            : (this.account.balance / Math.max(1, Object.keys(this.botsCatalog).length));
+        const riskUSD = (riskPct / 100) * botCapital;
+        const slDist = Math.abs(entryPrice - slPrice);
+        if (slDist <= 0) return 0.01;
+
+        let lots = riskUSD / (slDist * spec.pointVal);
+        lots = Math.max(0.01, Math.min(20.0, Math.round(lots * 100) / 100));
+        return lots;
+    }
+
+    async precargarVelasMultiActivo(symbols, timeframe = '15m') {
+        if (!Array.isArray(symbols)) return;
+        for (const sym of symbols) {
+            if (!this.multiAssetCandles[sym] || this.multiAssetCandles[sym].length < 30) {
+                // 1. Intentar vía Tauri invoke primero (rápido y nativo en Desktop)
+                try {
+                    const invoke = (window.__TAURI__ && window.__TAURI__.core) ? window.__TAURI__.core.invoke : (window.__TAURI__ ? window.__TAURI__.invoke : null);
+                    if (invoke) {
+                        const data = await invoke('cargar_historial', { simbolo: sym, intervalo: timeframe });
+                        if (Array.isArray(data) && data.length > 20) {
+                            this.multiAssetCandles[sym] = data;
+                            continue;
+                        }
+                    }
+                } catch (e) {}
+
+                // 2. Fallback HTTP Bridge
+                try {
+                    const { httpUrl } = (typeof getMt5BridgeConfig === 'function') ? getMt5BridgeConfig() : { httpUrl: 'http://127.0.0.1:8765' };
+                    const res = await fetch(`${httpUrl}/api/history?symbol=${encodeURIComponent(sym)}&interval=${encodeURIComponent(timeframe)}&count=200`);
+                    if (res.ok) {
+                        const data = await res.json();
+                        if (Array.isArray(data) && data.length > 20) {
+                            this.multiAssetCandles[sym] = data;
+                            console.log(`[QuantVisor Fleet] Velas precargadas para ${sym} (${timeframe}): ${data.length} velas.`);
+                            continue;
+                        }
+                    }
+                } catch (e) {}
+
+                // 3. Fallback sintético garantizado
+                if (!this.multiAssetCandles[sym] || this.multiAssetCandles[sym].length < 30) {
+                    this.multiAssetCandles[sym] = this.generarVelasFallback(sym, 200);
+                }
+            }
+        }
+    }
+
+    async actualizarVelasFlotaBackground() {
+        if (this.isSyncingBackgroundCandles) return;
+        this.isSyncingBackgroundCandles = true;
+
+        try {
+            const activeBots = Object.values(this.botsCatalog).filter(b => b.enabled !== false);
+            if (activeBots.length === 0) return;
+
+            const invoke = (window.__TAURI__ && window.__TAURI__.core) ? window.__TAURI__.core.invoke : (window.__TAURI__ ? window.__TAURI__.invoke : null);
+            const { httpUrl } = (typeof getMt5BridgeConfig === 'function') 
+                ? getMt5BridgeConfig() 
+                : { httpUrl: 'http://127.0.0.1:8765' };
+
+            // Recolectar pares únicos de (simbolo, timeframe) para todos los bots activos
+            const targets = new Map();
+            activeBots.forEach(bot => {
+                const tf = bot.timeframe || '15m';
+                const syms = Array.isArray(bot.symbols) && bot.symbols.length > 0 ? bot.symbols : [bot.symbol || 'EURUSD'];
+                syms.forEach(sym => {
+                    targets.set(`${sym}_${tf}`, { sym, tf });
+                });
+            });
+
+            for (const [key, { sym, tf }] of targets) {
+                let loaded = false;
+
+                // 1. Intentar Tauri invoke('cargar_historial')
+                if (invoke) {
+                    try {
+                        const data = await invoke('cargar_historial', { simbolo: sym, intervalo: tf });
+                        if (Array.isArray(data) && data.length > 20) {
+                            this.multiAssetCandles[sym] = data;
+                            loaded = true;
+                        }
+                    } catch (e) {}
+                }
+
+                // 2. Intentar HTTP Bridge si no cargó por Tauri
+                if (!loaded) {
+                    try {
+                        const res = await fetch(`${httpUrl}/api/history?symbol=${encodeURIComponent(sym)}&interval=${encodeURIComponent(tf)}&count=150`);
+                        if (res.ok) {
+                            const data = await res.json();
+                            if (Array.isArray(data) && data.length > 20) {
+                                this.multiAssetCandles[sym] = data;
+                                loaded = true;
+                            }
+                        }
+                    } catch (e) {}
+                }
+
+                // 3. Garantizar siempre velas válidas en memoria para que ningún bot quede sin datos
+                if (!this.multiAssetCandles[sym] || this.multiAssetCandles[sym].length < 35) {
+                    this.multiAssetCandles[sym] = this.generarVelasFallback(sym, 200);
+                }
+
+                if (this.multiAssetCandles[sym] && this.multiAssetCandles[sym].length > 0) {
+                    const latestPrice = this.multiAssetCandles[sym][this.multiAssetCandles[sym].length - 1].close;
+                    if (this.assetMatrix[sym]) {
+                        this.assetMatrix[sym].price = latestPrice;
+                        this.assetMatrix[sym].lastUpdate = Date.now();
+                    }
+                }
+            }
+        } catch (err) {
+            console.warn('[QuantVisor Fleet] Error en background candle sync:', err);
+        } finally {
+            this.isSyncingBackgroundCandles = false;
+        }
+    }
+
     generarVelasFallback(sym = 'BTC-USD', count = 300) {
         let basePrice = 100;
         const s = (sym || '').toUpperCase();
@@ -3260,12 +5111,23 @@ class MT5VirtualEmulator {
             });
             price = close;
         }
+        candles._isSyntheticFallback = true;
         return candles;
     }
 }
 
 // Instanciar globalmente
-document.addEventListener('DOMContentLoaded', () => {
-    window.MT5Emulator = new MT5VirtualEmulator();
-    window.mt5Emulator = window.MT5Emulator;
-});
+function inicializarMT5EmulatorGlobal() {
+    if (!window.MT5Emulator) {
+        window.MT5Emulator = new MT5VirtualEmulator();
+        window.mt5Emulator = window.MT5Emulator;
+    }
+    if (window.StrategyTester && typeof window.StrategyTester.poblarSelectoresEstrategia === 'function') {
+        window.StrategyTester.poblarSelectoresEstrategia();
+    }
+}
+if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', inicializarMT5EmulatorGlobal);
+} else {
+    inicializarMT5EmulatorGlobal();
+}
